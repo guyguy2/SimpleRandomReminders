@@ -1,0 +1,30 @@
+package com.happypuppy.simplerandomreminders.di
+
+import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
+import com.happypuppy.simplerandomreminders.data.repository.QuoteRepositoryImpl
+import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
+import com.happypuppy.simplerandomreminders.data.repository.ReminderRepositoryImpl
+import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
+import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderSchedulerImpl
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class RepositoryModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindReminderRepository(impl: ReminderRepositoryImpl): ReminderRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindQuoteRepository(impl: QuoteRepositoryImpl): QuoteRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindReminderScheduler(impl: ReminderSchedulerImpl): ReminderScheduler
+}

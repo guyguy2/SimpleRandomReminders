@@ -1,0 +1,29 @@
+# IntelliJ / Android Studio
+*.iml
+.idea/
+
+# Gradle
+.gradle/
+/build/
+**/build/
+/captures/
+
+# Local configuration (contains SDK path - never commit)
+local.properties
+
+# Native build caches
+.externalNativeBuild/
+.cxx/
+
+# Keystores (sensitive - never commit)
+*.jks
+*.keystore
+*.p12
+
+# APKs and AABs
+*.apk
+*.aab
+*.ap_
+
+# macOS
+.DS_Store

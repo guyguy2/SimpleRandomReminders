@@ -1,0 +1,10 @@
+package com.happypuppy.simplerandomreminders.ui.navigation
+
+import kotlinx.serialization.Serializable
+
+sealed interface YappRoute {
+    @Serializable data object Home : YappRoute
+    @Serializable data class Editor(val reminderId: Long = -1, val initialMessage: String = "") : YappRoute
+    @Serializable data object Settings : YappRoute
+    @Serializable data object Quotes : YappRoute
+}

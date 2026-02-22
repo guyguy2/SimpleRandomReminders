@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+
+    <!-- Teal circle background -->
+    <path
+        android:fillColor="#35B5B5"
+        android:pathData="M120,120m-100,0a100,100 0,1 1,200 0a100,100 0,1 1,-200 0" />
+
+    <!-- Bell body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M120,56c-3.87,0 -7,3.13 -7,7v2.73C100.5,69.41 90,81.15 90,96v28l-7,7v4h74v-4l-7,-7V96c0,-14.85 -10.5,-26.59 -23,-30.27V63C127,59.13 123.87,56 120,56z" />
+
+    <!-- Bell clapper -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M120,145c4.42,0 8,-3.58 8,-8h-16C112,141.42 115.58,145 120,145z" />
+
+    <!-- Orange notification dot -->
+    <path
+        android:fillColor="#FF6B4A"
+        android:pathData="M148,78m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0" />
+</vector>

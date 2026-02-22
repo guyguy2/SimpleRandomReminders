@@ -1,0 +1,123 @@
+package com.happypuppy.simplerandomreminders.notification
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.app.NotificationCompat
+import com.happypuppy.simplerandomreminders.MainActivity
+import com.happypuppy.simplerandomreminders.R
+import com.happypuppy.simplerandomreminders.domain.model.Reminder
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class ReminderNotificationManager @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private val notificationManager: NotificationManager
+        get() = context.getSystemService(NotificationManager::class.java)
+
+    fun createNotificationChannel() {
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.notification_channel_name),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = context.getString(R.string.notification_channel_description)
+        }
+        notificationManager.createNotificationChannel(channel)
+    }
+
+    fun showNotification(reminder: Reminder) {
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val tapPendingIntent = PendingIntent.getActivity(
+            context,
+            reminder.id.toInt(),
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(reminder.message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.message))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(tapPendingIntent)
+
+        // Custom sound
+        reminder.notificationSoundUri?.let { uriString ->
+            builder.setSound(Uri.parse(uriString))
+        }
+
+        // Action items - add Yes/No buttons for the first action item
+        val firstAction = reminder.actionItems.firstOrNull()
+        if (firstAction != null) {
+            val yesIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+                action = NotificationActionReceiver.ACTION_YES
+                putExtra(NotificationActionReceiver.EXTRA_ACTION_ITEM_ID, firstAction.id)
+                putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, reminder.id.toInt())
+            }
+            val yesPendingIntent = PendingIntent.getBroadcast(
+                context,
+                (reminder.id * 100 + 1).toInt(),
+                yesIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+            val noIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+                action = NotificationActionReceiver.ACTION_NO
+                putExtra(NotificationActionReceiver.EXTRA_ACTION_ITEM_ID, firstAction.id)
+                putExtra(NotificationActionReceiver.EXTRA_NOTIFICATION_ID, reminder.id.toInt())
+            }
+            val noPendingIntent = PendingIntent.getBroadcast(
+                context,
+                (reminder.id * 100 + 2).toInt(),
+                noIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+            builder.addAction(0, "Yes - ${firstAction.question}", yesPendingIntent)
+            builder.addAction(0, "No", noPendingIntent)
+        }
+
+        notificationManager.notify(reminder.id.toInt(), builder.build())
+    }
+
+    fun showPreviewNotification(message: String, soundUri: String?) {
+        val tapIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val tapPendingIntent = PendingIntent.getActivity(
+            context,
+            PREVIEW_NOTIFICATION_ID,
+            tapIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(message.ifBlank { "Preview reminder" })
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message.ifBlank { "Preview reminder" }))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(tapPendingIntent)
+
+        soundUri?.let { builder.setSound(Uri.parse(it)) }
+
+        notificationManager.notify(PREVIEW_NOTIFICATION_ID, builder.build())
+    }
+
+    companion object {
+        const val CHANNEL_ID = "reminder_channel"
+        private const val PREVIEW_NOTIFICATION_ID = -1
+    }
+}

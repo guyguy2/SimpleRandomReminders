@@ -1,0 +1,217 @@
+package com.happypuppy.simplerandomreminders.ui.screen.editor
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.happypuppy.simplerandomreminders.data.preferences.UserPreferencesDataStore
+import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
+import com.happypuppy.simplerandomreminders.domain.model.ActionItem
+import com.happypuppy.simplerandomreminders.domain.model.Reminder
+import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
+import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
+import com.happypuppy.simplerandomreminders.notification.ReminderNotificationManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import javax.inject.Inject
+
+data class EditorUiState(
+    val message: String = "",
+    val color: ReminderColor = ReminderColor.TEAL,
+    val frequencyPerDay: Int = 3,
+    val timeWindowStartMinutes: Int = 540,
+    val timeWindowEndMinutes: Int = 1260,
+    val activeDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
+    val notificationSoundUri: String? = null,
+    val actionItems: List<ActionItem> = emptyList(),
+    val isEditing: Boolean = false,
+    val isSaving: Boolean = false,
+    val isLoaded: Boolean = false,
+    val validationError: String? = null,
+)
+
+@HiltViewModel
+class ReminderEditorViewModel @Inject constructor(
+    private val reminderRepository: ReminderRepository,
+    private val reminderScheduler: ReminderScheduler,
+    private val preferencesDataStore: UserPreferencesDataStore,
+    private val notificationManager: ReminderNotificationManager,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(EditorUiState())
+    val uiState: StateFlow<EditorUiState> = _uiState
+
+    private var existingReminder: Reminder? = null
+
+    fun loadReminder(reminderId: Long, initialMessage: String = "") {
+        if (_uiState.value.isLoaded) return
+        viewModelScope.launch {
+            if (reminderId != -1L) {
+                val reminder = reminderRepository.getReminderById(reminderId)
+                if (reminder != null) {
+                    existingReminder = reminder
+                    _uiState.value = EditorUiState(
+                        message = reminder.message,
+                        color = reminder.color,
+                        frequencyPerDay = reminder.frequencyPerDay,
+                        timeWindowStartMinutes = reminder.timeWindowStartMinutes,
+                        timeWindowEndMinutes = reminder.timeWindowEndMinutes,
+                        activeDays = reminder.activeDays,
+                        notificationSoundUri = reminder.notificationSoundUri,
+                        actionItems = reminder.actionItems,
+                        isEditing = true,
+                        isLoaded = true,
+                    )
+                    return@launch
+                }
+            }
+            // Load defaults for new reminder
+            val prefs = preferencesDataStore.preferences.first()
+            _uiState.value = EditorUiState(
+                message = initialMessage,
+                frequencyPerDay = prefs.defaultFrequency,
+                timeWindowStartMinutes = prefs.defaultStartMinutes,
+                timeWindowEndMinutes = prefs.defaultEndMinutes,
+                activeDays = prefs.defaultActiveDays.split(",")
+                    .filter { it.isNotBlank() }
+                    .map { DayOfWeek.of(it.trim().toInt()) }
+                    .toSet(),
+                isLoaded = true,
+            )
+        }
+    }
+
+    fun onMessageChanged(message: String) {
+        _uiState.update { it.copy(message = message, validationError = null) }
+    }
+
+    fun onColorChanged(color: ReminderColor) {
+        _uiState.update { it.copy(color = color) }
+    }
+
+    fun onFrequencyChanged(frequency: Int) {
+        _uiState.update { it.copy(frequencyPerDay = frequency.coerceIn(1, 9)) }
+    }
+
+    fun onStartTimeChanged(minutes: Int) {
+        _uiState.update { it.copy(timeWindowStartMinutes = minutes) }
+    }
+
+    fun onEndTimeChanged(minutes: Int) {
+        _uiState.update { it.copy(timeWindowEndMinutes = minutes) }
+    }
+
+    fun onDayToggled(day: DayOfWeek) {
+        _uiState.update { state ->
+            val newDays = if (state.activeDays.contains(day)) {
+                if (state.activeDays.size > 1) state.activeDays - day else state.activeDays
+            } else {
+                state.activeDays + day
+            }
+            state.copy(activeDays = newDays)
+        }
+    }
+
+    fun onDaysSelected(days: Set<DayOfWeek>) {
+        _uiState.update { it.copy(activeDays = days) }
+    }
+
+    fun previewNotification() {
+        val state = _uiState.value
+        notificationManager.showPreviewNotification(state.message, state.notificationSoundUri)
+    }
+
+    fun onSoundUriChanged(uri: String?) {
+        _uiState.update { it.copy(notificationSoundUri = uri) }
+    }
+
+    fun onAddActionItem() {
+        _uiState.update { state ->
+            state.copy(actionItems = state.actionItems + ActionItem())
+        }
+    }
+
+    fun onActionItemQuestionChanged(index: Int, question: String) {
+        _uiState.update { state ->
+            val items = state.actionItems.toMutableList()
+            if (index in items.indices) {
+                items[index] = items[index].copy(question = question)
+            }
+            state.copy(actionItems = items)
+        }
+    }
+
+    fun onRemoveActionItem(index: Int) {
+        _uiState.update { state ->
+            val items = state.actionItems.toMutableList()
+            if (index in items.indices) {
+                items.removeAt(index)
+            }
+            state.copy(actionItems = items)
+        }
+    }
+
+    fun save(onSuccess: () -> Unit) {
+        val state = _uiState.value
+        if (state.message.isBlank()) {
+            _uiState.update { it.copy(validationError = "Reminder message cannot be empty") }
+            return
+        }
+        if (state.timeWindowEndMinutes <= state.timeWindowStartMinutes) {
+            _uiState.update { it.copy(validationError = "End time must be after start time") }
+            return
+        }
+
+        _uiState.update { it.copy(isSaving = true) }
+
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val actionItems = state.actionItems.filter { it.question.isNotBlank() }
+
+            val reminder = if (state.isEditing && existingReminder != null) {
+                existingReminder!!.copy(
+                    message = state.message,
+                    color = state.color,
+                    frequencyPerDay = state.frequencyPerDay,
+                    timeWindowStartMinutes = state.timeWindowStartMinutes,
+                    timeWindowEndMinutes = state.timeWindowEndMinutes,
+                    activeDays = state.activeDays,
+                    notificationSoundUri = state.notificationSoundUri,
+                    actionItems = actionItems,
+                    updatedAt = now,
+                )
+            } else {
+                Reminder(
+                    message = state.message,
+                    color = state.color,
+                    frequencyPerDay = state.frequencyPerDay,
+                    timeWindowStartMinutes = state.timeWindowStartMinutes,
+                    timeWindowEndMinutes = state.timeWindowEndMinutes,
+                    activeDays = state.activeDays,
+                    notificationSoundUri = state.notificationSoundUri,
+                    actionItems = actionItems,
+                    createdAt = now,
+                    updatedAt = now,
+                )
+            }
+
+            if (state.isEditing) {
+                reminderRepository.updateReminder(reminder)
+                reminderScheduler.cancelReminder(reminder)
+            } else {
+                val id = reminderRepository.insertReminder(reminder)
+                reminderScheduler.scheduleReminder(reminder.copy(id = id))
+            }
+
+            if (reminder.isActive) {
+                reminderScheduler.scheduleReminder(reminder)
+            }
+
+            _uiState.update { it.copy(isSaving = false) }
+            onSuccess()
+        }
+    }
+}
