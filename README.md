@@ -6,6 +6,14 @@ Inspired by the iOS app "Yapp Random Reminders". Fully free, no ads, no accounts
 
 ---
 
+## Screenshots
+
+| Home | Editor | Quotes | Settings |
+|------|--------|--------|----------|
+| ![Home](screenshots/home.png) | ![Editor](screenshots/editor.png) | ![Quotes](screenshots/quotes.png) | ![Settings](screenshots/settings.png) |
+
+---
+
 ## Features
 
 - **Random scheduling** - Notifications fire at random times within a configurable window (e.g. 9am-9pm)
