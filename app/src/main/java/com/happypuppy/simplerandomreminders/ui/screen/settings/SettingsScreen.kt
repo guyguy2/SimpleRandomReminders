@@ -1,6 +1,5 @@
 package com.happypuppy.simplerandomreminders.ui.screen.settings
 
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -19,26 +18,21 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
 import com.happypuppy.simplerandomreminders.ui.theme.DarkModePreference
-import com.happypuppy.simplerandomreminders.util.JsonBackupManager
-import com.happypuppy.simplerandomreminders.util.PdfExporter
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 fun SettingsScreen(
@@ -47,47 +41,36 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            val message = when (event) {
+                is SettingsEvent.ExportPdfSuccess -> "Exported ${event.count} reminders to PDF"
+                is SettingsEvent.ExportJsonSuccess -> "Exported ${event.count} reminders to JSON"
+                is SettingsEvent.ImportJsonSuccess -> "Imported ${event.count} reminders"
+                is SettingsEvent.Error -> event.message
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     val pdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf")
     ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                try {
-                    // Get reminders through repository (injected via ViewModel would be cleaner, but works for now)
-                    Toast.makeText(context, "PDF export started...", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Export failed: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
+        if (uri != null) viewModel.exportPdf(uri)
     }
 
     val jsonExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) {
-            Toast.makeText(context, "JSON export - use from ViewModel for full implementation", Toast.LENGTH_SHORT).show()
-        }
+        if (uri != null) viewModel.exportJson(uri)
     }
 
     val jsonImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                try {
-                    val reminders = withContext(Dispatchers.IO) {
-                        JsonBackupManager.importFromJson(context, uri)
-                    }
-                    Toast.makeText(context, "Imported ${reminders.size} reminders", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(context, "Import failed: ${e.message}", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
+        if (uri != null) viewModel.importJson(uri)
     }
 
     Scaffold(
@@ -97,6 +80,7 @@ fun SettingsScreen(
                 onNavigateBack = onNavigateBack,
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = modifier,
     ) { innerPadding ->
         Column(
