@@ -26,7 +26,7 @@
 - `Converters.kt` not created (string encoding used instead - fine)
 - `PreferencesRepository` abstraction skipped (DataStore accessed directly - fine)
 - `NotificationPermissionHelper` not extracted (logic inline in MainActivity - fine)
-- Home screen "Undo" delete is a stub comment
+- ~~Home screen "Undo" delete is a stub comment~~ (resolved Session 2026-05-16 Wave 2)
 - Widget has no tap-to-open-app action
 
 ## Session 2026-05-16
@@ -35,6 +35,14 @@
 - Baseline build: PASS. Verification build with the change in progress.
 - Tests: still none (only Android Studio placeholders).
 - Next session resume point: address P0 items from IMPROVEMENTS.md, in priority order:
-  1. P0-2: Double-schedule bug in `ReminderEditorViewModel.save()` (line 201-210).
-  2. P0-3: Broken undo in `HomeScreen` swipe-to-delete.
+  1. ~~P0-2: Double-schedule bug in `ReminderEditorViewModel.save()` (line 201-210).~~ Fixed in Wave 2.
+  2. ~~P0-3: Broken undo in `HomeScreen` swipe-to-delete.~~ Fixed in Wave 2.
   3. P0-1: `isMinifyEnabled = false` + missing ProGuard rules for Hilt/Room/serialization.
+
+## Session 2026-05-16 - Wave 2
+
+- **P0-2 fixed**: `ReminderEditorViewModel.save()` was double-scheduling on edit and scheduling with `id = 0` for new reminders. Restructured into a single save-then-schedule path that persists first, captures the canonical reminder (with assigned id on insert), cancels stale alarms on edit, and only schedules once when `isActive`.
+- **P0-3 fixed**: `HomeScreen` swipe-to-delete undo is now wired end-to-end. Added `HomeViewModel.onUndoDeleteReminder(reminder)` which re-inserts the cached snapshot (with a fresh id, preserving message/color/action items/schedule) and re-schedules if it was active. `HomeScreen` snapshots the reminder before calling `onDeleteReminder` and invokes the new undo path when the snackbar action fires. Also added a `hasFiredDelete` guard keyed by `reminder.id` inside `SwipeToDeleteReminderCard` so the `LaunchedEffect` cannot replay a delete if the composable re-enters composition with `EndToStart` already set.
+- Verification: `./gradlew assembleDebug testDebugUnitTest` PASS. Tests 1/1 (only the Android Studio placeholder; no new unit tests added this wave).
+- Lint: not re-run this wave (no Android resource / manifest changes).
+- Next session resume point: P0-1 - enable `isMinifyEnabled = true` in the release build type, add ProGuard rules for Hilt, Room, and kotlinx-serialization. Then move down to P1-1 (N+1 query with `@Relation` + `@Transaction`).
