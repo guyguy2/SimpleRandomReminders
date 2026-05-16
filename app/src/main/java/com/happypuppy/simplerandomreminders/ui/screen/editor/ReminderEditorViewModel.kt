@@ -198,16 +198,21 @@ class ReminderEditorViewModel @Inject constructor(
                 )
             }
 
-            if (state.isEditing) {
+            // Persist the reminder and obtain the canonical instance (with id) before any scheduling.
+            val savedReminder = if (state.isEditing) {
                 reminderRepository.updateReminder(reminder)
+                // Cancel any previously scheduled alarms for this reminder so we can re-schedule with the
+                // possibly-updated time window / frequency.
                 reminderScheduler.cancelReminder(reminder)
+                reminder
             } else {
                 val id = reminderRepository.insertReminder(reminder)
-                reminderScheduler.scheduleReminder(reminder.copy(id = id))
+                reminder.copy(id = id)
             }
 
-            if (reminder.isActive) {
-                reminderScheduler.scheduleReminder(reminder)
+            // Schedule exactly once if the reminder is active.
+            if (savedReminder.isActive) {
+                reminderScheduler.scheduleReminder(savedReminder)
             }
 
             _uiState.update { it.copy(isSaving = false) }
