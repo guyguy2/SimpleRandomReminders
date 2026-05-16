@@ -139,7 +139,10 @@ fun HomeScreen(
                         onToggle = { viewModel.onToggleReminder(reminder) },
                         onClick = { onEditReminder(reminder.id) },
                         onDelete = {
-                            viewModel.onDeleteReminder(reminder)
+                            // Snapshot the reminder before deletion so Undo can restore the
+                            // exact same content (message, color, action items, schedule).
+                            val deletedSnapshot = reminder
+                            viewModel.onDeleteReminder(deletedSnapshot)
                             scope.launch {
                                 val result = snackbarHostState.showSnackbar(
                                     message = "Reminder deleted",
@@ -147,8 +150,7 @@ fun HomeScreen(
                                     duration = SnackbarDuration.Short,
                                 )
                                 if (result == SnackbarResult.ActionPerformed) {
-                                    // Re-create the reminder (simplified undo)
-                                    // In a real app, you'd want to restore from a cached copy
+                                    viewModel.onUndoDeleteReminder(deletedSnapshot)
                                 }
                             }
                         },
@@ -167,10 +169,16 @@ private fun SwipeToDeleteReminderCard(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    // Scope the dismiss state and the "already-fired" guard to this reminder so a recycled
+    // row position doesn't replay a prior delete. The LazyColumn uses key = { it.id }, but
+    // belt-and-braces: we also guard against the LaunchedEffect re-firing for the same
+    // EndToStart value if the composable re-enters composition.
     val dismissState = rememberSwipeToDismissBoxState()
+    var hasFiredDelete by remember(reminder.id) { mutableStateOf(false) }
 
     LaunchedEffect(dismissState.currentValue) {
-        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
+        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart && !hasFiredDelete) {
+            hasFiredDelete = true
             onDelete()
         }
     }

@@ -92,4 +92,19 @@ class HomeViewModel @Inject constructor(
             reminderRepository.deleteReminder(reminder.id)
         }
     }
+
+    /**
+     * Re-inserts a previously deleted reminder. A new row id is generated so the original
+     * row id is not preserved; the user-visible content (message, color, action items, etc.)
+     * is restored intact. The reminder is rescheduled only if it was active when deleted.
+     */
+    fun onUndoDeleteReminder(reminder: Reminder) {
+        viewModelScope.launch {
+            val restored = reminder.copy(id = 0)
+            val newId = reminderRepository.insertReminder(restored)
+            if (restored.isActive) {
+                reminderScheduler.scheduleReminder(restored.copy(id = newId))
+            }
+        }
+    }
 }
