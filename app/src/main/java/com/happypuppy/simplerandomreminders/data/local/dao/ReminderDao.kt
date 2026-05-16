@@ -5,21 +5,30 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.happypuppy.simplerandomreminders.data.local.entity.ReminderEntity
+import com.happypuppy.simplerandomreminders.data.local.entity.ReminderWithActions
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ReminderDao {
 
+    @Transaction
     @Query("SELECT * FROM reminders ORDER BY createdAt DESC")
-    fun getAll(): Flow<List<ReminderEntity>>
+    fun getAllWithActions(): Flow<List<ReminderWithActions>>
 
+    @Transaction
     @Query("SELECT * FROM reminders WHERE isActive = 1")
-    suspend fun getActiveReminders(): List<ReminderEntity>
+    suspend fun getActiveWithActions(): List<ReminderWithActions>
 
+    @Transaction
     @Query("SELECT * FROM reminders WHERE id = :id")
-    suspend fun getById(id: Long): ReminderEntity?
+    suspend fun getByIdWithActions(id: Long): ReminderWithActions?
+
+    @Transaction
+    @Query("SELECT * FROM reminders WHERE message LIKE '%' || :query || '%'")
+    fun searchWithActions(query: String): Flow<List<ReminderWithActions>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(reminder: ReminderEntity): Long
@@ -35,9 +44,6 @@ interface ReminderDao {
 
     @Query("UPDATE reminders SET isActive = :isActive, updatedAt = :updatedAt WHERE id = :id")
     suspend fun setActive(id: Long, isActive: Boolean, updatedAt: Long = System.currentTimeMillis())
-
-    @Query("SELECT * FROM reminders WHERE message LIKE '%' || :query || '%'")
-    fun search(query: String): Flow<List<ReminderEntity>>
 
     @Query("SELECT COUNT(*) FROM reminders")
     suspend fun count(): Int

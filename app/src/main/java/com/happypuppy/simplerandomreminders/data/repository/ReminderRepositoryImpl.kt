@@ -17,32 +17,16 @@ class ReminderRepositoryImpl @Inject constructor(
 ) : ReminderRepository {
 
     override fun getAllReminders(): Flow<List<Reminder>> =
-        reminderDao.getAll().map { entities ->
-            entities.map { entity ->
-                val actions = actionItemDao.getByReminderIdOnce(entity.id).map { it.toDomain() }
-                entity.toDomain(actions)
-            }
-        }
+        reminderDao.getAllWithActions().map { rows -> rows.map { it.toDomain() } }
 
     override fun searchReminders(query: String): Flow<List<Reminder>> =
-        reminderDao.search(query).map { entities ->
-            entities.map { entity ->
-                val actions = actionItemDao.getByReminderIdOnce(entity.id).map { it.toDomain() }
-                entity.toDomain(actions)
-            }
-        }
+        reminderDao.searchWithActions(query).map { rows -> rows.map { it.toDomain() } }
 
     override suspend fun getActiveReminders(): List<Reminder> =
-        reminderDao.getActiveReminders().map { entity ->
-            val actions = actionItemDao.getByReminderIdOnce(entity.id).map { it.toDomain() }
-            entity.toDomain(actions)
-        }
+        reminderDao.getActiveWithActions().map { it.toDomain() }
 
     override suspend fun getReminderById(id: Long): Reminder? =
-        reminderDao.getById(id)?.let { entity ->
-            val actions = actionItemDao.getByReminderIdOnce(entity.id).map { it.toDomain() }
-            entity.toDomain(actions)
-        }
+        reminderDao.getByIdWithActions(id)?.toDomain()
 
     override suspend fun insertReminder(reminder: Reminder): Long {
         val id = reminderDao.insert(reminder.toEntity())

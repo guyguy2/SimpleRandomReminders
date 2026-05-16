@@ -6,16 +6,9 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.happypuppy.simplerandomreminders.data.local.entity.ActionItemEntity
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ActionItemDao {
-
-    @Query("SELECT * FROM action_items WHERE reminderId = :reminderId")
-    fun getByReminderId(reminderId: Long): Flow<List<ActionItemEntity>>
-
-    @Query("SELECT * FROM action_items WHERE reminderId = :reminderId")
-    suspend fun getByReminderIdOnce(reminderId: Long): List<ActionItemEntity>
 
     @Query("SELECT * FROM action_items WHERE id = :id")
     suspend fun getById(id: Long): ActionItemEntity?

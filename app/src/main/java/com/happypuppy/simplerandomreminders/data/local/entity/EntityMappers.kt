@@ -38,6 +38,9 @@ fun Reminder.toEntity() = ReminderEntity(
     updatedAt = updatedAt,
 )
 
+fun ReminderWithActions.toDomain(): Reminder =
+    reminder.toDomain(actionItems.map { it.toDomain() })
+
 fun ActionItemEntity.toDomain() = ActionItem(
     id = id,
     reminderId = reminderId,

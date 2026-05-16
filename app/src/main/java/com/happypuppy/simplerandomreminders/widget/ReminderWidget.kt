@@ -33,9 +33,9 @@ class ReminderWidget : GlanceAppWidget() {
                     YappDatabase::class.java,
                     "yapp_database",
                 ).build()
-                val activeReminders = db.reminderDao().getActiveReminders()
+                val activeReminders = db.reminderDao().getActiveWithActions()
                 db.close()
-                activeReminders.randomOrNull()?.message ?: "No active reminders"
+                activeReminders.randomOrNull()?.reminder?.message ?: "No active reminders"
             } catch (_: Exception) {
                 "Tap to open"
             }
