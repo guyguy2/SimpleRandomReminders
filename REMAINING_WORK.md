@@ -37,7 +37,7 @@
 - Next session resume point: address P0 items from IMPROVEMENTS.md, in priority order:
   1. ~~P0-2: Double-schedule bug in `ReminderEditorViewModel.save()` (line 201-210).~~ Fixed in Wave 2.
   2. ~~P0-3: Broken undo in `HomeScreen` swipe-to-delete.~~ Fixed in Wave 2.
-  3. P0-1: `isMinifyEnabled = false` + missing ProGuard rules for Hilt/Room/serialization.
+  3. ~~P0-1: `isMinifyEnabled = false` + missing ProGuard rules for Hilt/Room/serialization.~~ Fixed in Wave 3.
 
 ## Session 2026-05-16 - Wave 2
 
@@ -46,3 +46,15 @@
 - Verification: `./gradlew assembleDebug testDebugUnitTest` PASS. Tests 1/1 (only the Android Studio placeholder; no new unit tests added this wave).
 - Lint: not re-run this wave (no Android resource / manifest changes).
 - Next session resume point: P0-1 - enable `isMinifyEnabled = true` in the release build type, add ProGuard rules for Hilt, Room, and kotlinx-serialization. Then move down to P1-1 (N+1 query with `@Relation` + `@Transaction`).
+
+## Session 2026-05-16 - Wave 3
+
+- **P0-1 fixed**: Turned on R8 + resource shrinking for `release` (`isMinifyEnabled = true`, `isShrinkResources = true`) and populated `app/proguard-rules.pro` with keep rules for:
+  - **Hilt / Dagger**: keep `@AndroidEntryPoint`, `@HiltAndroidApp`, `@HiltViewModel`, `@Module`, `@InstallIn` classes + members, generated `**_HiltModules`, `**_Factory`, `**_MembersInjector`, `Hilt_*` wrappers, `@Inject` constructors/fields/methods.
+  - **Room**: keep `RoomDatabase` subclasses, `@Database/@Entity/@Dao` classes, all `**_Impl` classes (Room codegen), and `@androidx.room.*` annotated members.
+  - **kotlinx.serialization**: keep `$Companion.serializer()`, generated `$$serializer` classes, plus an explicit keep on the `YappRoute` sealed hierarchy used by type-safe Compose navigation.
+  - Misc: enum `values()/valueOf()` for Room/serialization, source/line info, `*Annotation*`/`Signature`/`InnerClasses` attributes.
+- No release signing config exists, so the release build type now falls back to `signingConfigs.getByName("debug")` for local + CI verification. Added a comment marking it must be swapped for a real key before publishing.
+- Hit a `lintVitalRelease` false positive: lint flagged `MainActivity` and `ReminderWidgetReceiver` as not "Instantiatable" because it cannot resolve the Hilt-generated parents (`Hilt_MainActivity` etc.) during fatal lint. Both classes do extend `ComponentActivity` / `GlanceAppWidgetReceiver` (which extend `Activity` / `BroadcastReceiver`), so the check is wrong here. Disabled just that single lint id in `app/build.gradle.kts` (`lint { disable += "Instantiatable" }`) with an explanatory comment - did NOT disable lint globally or create a baseline.
+- Verification: `./gradlew assembleDebug testDebugUnitTest assembleRelease` all PASS. R8 ran (`app/build/outputs/mapping/release/{mapping,seeds,usage}.txt` produced, Hilt + Room classes kept per `seeds.txt`). Release APK shrunk to ~4.2 MB. Tests still 1/1 (Android Studio placeholder).
+- Next session resume point: P1-1 from `IMPROVEMENTS.md` - N+1 query in `ReminderRepositoryImpl` (load reminders + action items via `@Relation` + `@Transaction` instead of per-reminder follow-up queries). After that: P1-2 widget tap-to-open, then start adding real unit tests for ViewModels.
