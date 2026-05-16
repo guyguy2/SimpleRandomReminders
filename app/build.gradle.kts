@@ -26,11 +26,16 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // No release signing config is set up yet; fall back to debug signing so
+            // assembleRelease can be exercised locally and in CI to validate R8 rules.
+            // Swap in a real signing config before publishing.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
@@ -39,6 +44,14 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    lint {
+        // `Instantiatable` is a known false positive against Hilt-generated
+        // wrappers (`Hilt_MainActivity`, `Hilt_ReminderWidgetReceiver`) when
+        // KSP-generated sources are not on lint's source path. MainActivity
+        // extends `ComponentActivity` and ReminderWidgetReceiver extends
+        // `GlanceAppWidgetReceiver`, so both are in fact instantiatable.
+        disable += "Instantiatable"
     }
 }
 
