@@ -1,0 +1,273 @@
+package com.happypuppy.simplerandomreminders.ui.screen.editor
+
+import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
+import com.happypuppy.simplerandomreminders.domain.model.ActionItem
+import com.happypuppy.simplerandomreminders.domain.model.Reminder
+import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
+import com.happypuppy.simplerandomreminders.fake.FakeNotificationPreviewer
+import com.happypuppy.simplerandomreminders.fake.FakePreferencesDataSource
+import com.happypuppy.simplerandomreminders.fake.FakeReminderRepository
+import com.happypuppy.simplerandomreminders.fake.FakeReminderScheduler
+import com.happypuppy.simplerandomreminders.util.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.time.DayOfWeek
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ReminderEditorViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val repo = FakeReminderRepository()
+    private val scheduler = FakeReminderScheduler()
+    private val previewer = FakeNotificationPreviewer()
+
+    private fun viewModel(
+        prefs: FakePreferencesDataSource = FakePreferencesDataSource(),
+    ) = ReminderEditorViewModel(
+        reminderRepository = repo,
+        reminderScheduler = scheduler,
+        preferencesDataStore = prefs,
+        notificationManager = previewer,
+    )
+
+    // --- load defaults / load existing ---
+
+    @Test
+    fun `loadReminder with -1 id seeds state from preferences defaults`() = runTest {
+        val prefs = FakePreferencesDataSource(
+            UserPreferences(
+                defaultFrequency = 5,
+                defaultStartMinutes = 600,
+                defaultEndMinutes = 1200,
+                defaultActiveDays = "1,3,5",
+            ),
+        )
+        val vm = viewModel(prefs)
+
+        vm.loadReminder(reminderId = -1L, initialMessage = "preset")
+
+        val state = vm.uiState.value
+        assertEquals("preset", state.message)
+        assertEquals(5, state.frequencyPerDay)
+        assertEquals(600, state.timeWindowStartMinutes)
+        assertEquals(1200, state.timeWindowEndMinutes)
+        assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY), state.activeDays)
+        assertFalse(state.isEditing)
+        assertTrue(state.isLoaded)
+    }
+
+    @Test
+    fun `loadReminder with existing id populates state from repository`() = runTest {
+        val existing = Reminder(
+            id = 7,
+            message = "drink water",
+            color = ReminderColor.ORANGE,
+            frequencyPerDay = 4,
+            timeWindowStartMinutes = 480,
+            timeWindowEndMinutes = 1080,
+            activeDays = setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY),
+            notificationSoundUri = "content://uri",
+            actionItems = listOf(ActionItem(question = "did you?")),
+            isActive = true,
+        )
+        repo.seed(listOf(existing))
+        val vm = viewModel()
+
+        vm.loadReminder(reminderId = 7L)
+
+        val state = vm.uiState.value
+        assertEquals("drink water", state.message)
+        assertEquals(ReminderColor.ORANGE, state.color)
+        assertEquals(4, state.frequencyPerDay)
+        assertEquals(480, state.timeWindowStartMinutes)
+        assertEquals(1080, state.timeWindowEndMinutes)
+        assertEquals(setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), state.activeDays)
+        assertEquals("content://uri", state.notificationSoundUri)
+        assertEquals(1, state.actionItems.size)
+        assertTrue(state.isEditing)
+        assertTrue(state.isLoaded)
+    }
+
+    @Test
+    fun `loadReminder is idempotent once state is loaded`() = runTest {
+        val prefs = FakePreferencesDataSource(UserPreferences(defaultFrequency = 5))
+        val vm = viewModel(prefs)
+        vm.loadReminder(reminderId = -1L, initialMessage = "first")
+
+        // Mutate state — a second loadReminder must not blow away the user's edits.
+        vm.onMessageChanged("user typed")
+        vm.loadReminder(reminderId = -1L, initialMessage = "second")
+
+        assertEquals("user typed", vm.uiState.value.message)
+    }
+
+    // --- validation ---
+
+    @Test
+    fun `save with blank message sets validationError and does not persist`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.onMessageChanged("   ")
+
+        var called = false
+        vm.save { called = true }
+
+        assertEquals(
+            "Reminder message cannot be empty",
+            vm.uiState.value.validationError,
+        )
+        assertFalse(called)
+        assertTrue(repo.currentReminders().isEmpty())
+        assertTrue(scheduler.scheduled.isEmpty())
+    }
+
+    @Test
+    fun `save with end time not after start time sets validationError`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.onMessageChanged("hydrate")
+        vm.onStartTimeChanged(600)
+        vm.onEndTimeChanged(600)
+
+        var called = false
+        vm.save { called = true }
+
+        assertEquals(
+            "End time must be after start time",
+            vm.uiState.value.validationError,
+        )
+        assertFalse(called)
+        assertTrue(scheduler.scheduled.isEmpty())
+    }
+
+    @Test
+    fun `onMessageChanged clears existing validationError`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.save { /* triggers blank-message error */ }
+        assertNotNull(vm.uiState.value.validationError)
+
+        vm.onMessageChanged("now valid")
+
+        assertNull(vm.uiState.value.validationError)
+    }
+
+    // --- save: insert / update / scheduling ---
+
+    @Test
+    fun `save inserts new reminder and schedules exactly once`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.onMessageChanged("stretch")
+
+        var success = false
+        vm.save { success = true }
+
+        assertTrue(success)
+        assertEquals(1, repo.currentReminders().size)
+        val saved = repo.currentReminders().single()
+        assertEquals("stretch", saved.message)
+        // Wave-2 regression guard: exactly one schedule call, never two.
+        assertEquals(1, scheduler.scheduled.size)
+        // And the scheduled reminder carries the id Room assigned, not 0.
+        assertEquals(saved.id, scheduler.scheduled.single().id)
+        assertTrue(scheduler.cancelled.isEmpty())
+    }
+
+    @Test
+    fun `save updates existing reminder, cancels old alarm, schedules new exactly once`() = runTest {
+        val existing = Reminder(
+            id = 11,
+            message = "old",
+            frequencyPerDay = 2,
+            timeWindowStartMinutes = 540,
+            timeWindowEndMinutes = 1260,
+            isActive = true,
+        )
+        repo.seed(listOf(existing))
+        val vm = viewModel()
+        vm.loadReminder(reminderId = 11L)
+        vm.onMessageChanged("updated")
+        vm.onFrequencyChanged(4)
+
+        var success = false
+        vm.save { success = true }
+
+        assertTrue(success)
+        val stored = repo.currentReminders().single()
+        assertEquals(11L, stored.id)
+        assertEquals("updated", stored.message)
+        assertEquals(4, stored.frequencyPerDay)
+
+        // Wave-2 regression: the editor used to cancel + schedule + insert-and-schedule-again,
+        // which resulted in two scheduling calls for an update. Locked to exactly one.
+        assertEquals(1, scheduler.cancelled.size)
+        assertEquals(11L, scheduler.cancelled.single().id)
+        assertEquals(1, scheduler.scheduled.size)
+        assertEquals(11L, scheduler.scheduled.single().id)
+    }
+
+    @Test
+    fun `save does not schedule when editing an inactive reminder`() = runTest {
+        val existing = Reminder(
+            id = 21,
+            message = "snoozed",
+            isActive = false,
+        )
+        repo.seed(listOf(existing))
+        val vm = viewModel()
+        vm.loadReminder(reminderId = 21L)
+        vm.onMessageChanged("still snoozed")
+
+        var success = false
+        vm.save { success = true }
+
+        assertTrue(success)
+        // Still cancels any pre-existing alarm to be safe, but never schedules an inactive one.
+        assertEquals(1, scheduler.cancelled.size)
+        assertTrue(scheduler.scheduled.isEmpty())
+    }
+
+    @Test
+    fun `save filters out blank action items before persisting`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.onMessageChanged("with actions")
+        vm.onAddActionItem()
+        vm.onAddActionItem()
+        vm.onActionItemQuestionChanged(0, "did you?")
+        // Leave index 1 blank — it should be dropped.
+
+        vm.save { }
+
+        val saved = repo.currentReminders().single()
+        assertEquals(listOf("did you?"), saved.actionItems.map { it.question })
+    }
+
+    // --- preview ---
+
+    @Test
+    fun `previewNotification forwards current message and sound to previewer`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.onMessageChanged("preview me")
+        vm.onSoundUriChanged("content://sound")
+
+        vm.previewNotification()
+
+        assertEquals(1, previewer.previews.size)
+        assertEquals(
+            FakeNotificationPreviewer.PreviewCall("preview me", "content://sound"),
+            previewer.previews.single(),
+        )
+    }
+}
