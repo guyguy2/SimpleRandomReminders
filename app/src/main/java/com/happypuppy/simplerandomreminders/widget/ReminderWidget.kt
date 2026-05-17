@@ -5,6 +5,8 @@ import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -16,9 +18,9 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.compose.ui.graphics.Color
-import androidx.glance.ColorFilter
 import androidx.glance.unit.ColorProvider
 import androidx.room.Room
+import com.happypuppy.simplerandomreminders.MainActivity
 import com.happypuppy.simplerandomreminders.data.local.YappDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -47,7 +49,8 @@ class ReminderWidget : GlanceAppWidget() {
                     modifier = GlanceModifier
                         .fillMaxSize()
                         .padding(12.dp)
-                        .background(GlanceTheme.colors.widgetBackground),
+                        .background(GlanceTheme.colors.widgetBackground)
+                        .clickable(actionStartActivity<MainActivity>()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(

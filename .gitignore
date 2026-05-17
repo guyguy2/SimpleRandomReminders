@@ -27,3 +27,6 @@ local.properties
 
 # macOS
 .DS_Store
+
+# Claude Code per-project skills/cache
+.claude/
