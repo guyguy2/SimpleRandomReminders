@@ -79,3 +79,22 @@
 - Also added `.claude/` to `.gitignore` so per-project Claude Code skill caches don't get committed.
 - Verification: `./gradlew assembleDebug testDebugUnitTest` PASS. Tests 9/9 (1 placeholder + 8 new `HomeViewModelTest`). `./gradlew assembleRelease` not re-run this wave (no build-config / proguard / dep-runtime changes).
 - Next session resume point: extract `UserPreferencesDataStore` -> `PreferencesDataSource` interface (P2-2) so `ReminderEditorViewModel` can be unit-tested with a fake. Then add `ReminderEditorViewModelTest` covering the wave-2 double-schedule regression, validation errors, and load-existing vs. load-defaults paths. After that: P1-4 structured BroadcastReceiver coroutine scopes (`ReminderAlarmReceiver`, `BootReceiver`, `NotificationActionReceiver`).
+
+## Session 2026-05-17 - Wave 7
+
+- **P2-2 partial**: Extracted `PreferencesDataSource` interface in front of `UserPreferencesDataStore` and a sibling `NotificationPreviewer` interface in front of `ReminderNotificationManager.showPreviewNotification(...)`. Concretes are unchanged in behaviour - `UserPreferencesDataStore` now implements `PreferencesDataSource`; `ReminderNotificationManager` implements `NotificationPreviewer`. Both bound in `RepositoryModule` via `@Binds`. All consumers (`MainActivity`, `ReminderEditorViewModel`, `QuotesViewModel`, `SettingsViewModel`) now depend on the interfaces, not the concretes. This unblocks ViewModel unit testing on the JVM since neither DataStore (Android `Context`) nor `NotificationManager` need to be stood up.
+- **`ReminderEditorViewModelTest` added**: 11 cases via `FakePreferencesDataSource` + `FakeNotificationPreviewer` (new) plus the existing `FakeReminderRepository` / `FakeReminderScheduler`. Coverage:
+  - `loadReminder(-1L)` seeds state from preferences defaults (custom `defaultActiveDays="1,3,5"` parses to `{MON,WED,FRI}`).
+  - `loadReminder(existingId)` populates state from repo, sets `isEditing = true`.
+  - `loadReminder` is idempotent once `isLoaded` - user edits survive a re-entry call.
+  - `save()` blank message -> `validationError = "Reminder message cannot be empty"`, no persist / schedule.
+  - `save()` end <= start -> `validationError = "End time must be after start time"`, no schedule.
+  - `onMessageChanged` clears the `validationError`.
+  - Insert path: persists once, scheduled exactly once, scheduled reminder carries the assigned id (not 0). (Wave-2 regression guard.)
+  - Update path: persists, cancels old alarm, schedules exactly once with the same id. (Wave-2 double-schedule regression guard - this is the case the wave-2 fix in `ReminderEditorViewModel.save()` was about.)
+  - Edit-when-inactive: cancels but never schedules.
+  - `save()` filters out blank action items.
+  - `previewNotification()` forwards current message + sound URI to the previewer.
+- Verification: `./gradlew assembleDebug testDebugUnitTest --no-daemon` PASS. Tests 20/20 (was 9/9 - 11 new cases in `ReminderEditorViewModelTest`).
+- Commits: `3aca128 refactor(data,notification): extract preferences + preview interfaces (P2-2)`, `a6b369f test(editor): add ReminderEditorViewModel unit tests with fakes`.
+- Next session resume point: P1-4 structured `BroadcastReceiver` scopes (`ReminderAlarmReceiver`, `BootReceiver`, `NotificationActionReceiver` - replace `CoroutineScope(Dispatchers.IO).launch` + `goAsync()` patterns with `goAsync()` + a `CoroutineScope` whose `Job` is cancelled inside `finish()`). After that: `SettingsViewModelTest` (export/import success + error event paths using the existing fake repo + a fake exporter seam), then `QuotesViewModelTest`.
