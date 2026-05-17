@@ -2,13 +2,13 @@ package com.happypuppy.simplerandomreminders.ui.screen.editor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.happypuppy.simplerandomreminders.data.preferences.UserPreferencesDataStore
+import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
-import com.happypuppy.simplerandomreminders.notification.ReminderNotificationManager
+import com.happypuppy.simplerandomreminders.notification.NotificationPreviewer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,8 +37,8 @@ data class EditorUiState(
 class ReminderEditorViewModel @Inject constructor(
     private val reminderRepository: ReminderRepository,
     private val reminderScheduler: ReminderScheduler,
-    private val preferencesDataStore: UserPreferencesDataStore,
-    private val notificationManager: ReminderNotificationManager,
+    private val preferencesDataStore: PreferencesDataSource,
+    private val notificationManager: NotificationPreviewer,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditorUiState())

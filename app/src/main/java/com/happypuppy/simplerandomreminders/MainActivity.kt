@@ -15,7 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
-import com.happypuppy.simplerandomreminders.data.preferences.UserPreferencesDataStore
+import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import com.happypuppy.simplerandomreminders.notification.ReminderNotificationManager
 import com.happypuppy.simplerandomreminders.ui.navigation.YappNavGraph
@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var notificationManager: ReminderNotificationManager
     @Inject lateinit var reminderScheduler: ReminderScheduler
-    @Inject lateinit var preferencesDataStore: UserPreferencesDataStore
+    @Inject lateinit var preferencesDataStore: PreferencesDataSource
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()

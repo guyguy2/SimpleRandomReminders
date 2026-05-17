@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.happypuppy.simplerandomreminders.R
-import com.happypuppy.simplerandomreminders.data.preferences.UserPreferencesDataStore
+import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,7 +40,7 @@ data class QuotesUiState(
 class QuotesViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val quoteRepository: QuoteRepository,
-    private val preferencesDataStore: UserPreferencesDataStore,
+    private val preferencesDataStore: PreferencesDataSource,
 ) : ViewModel() {
 
     private val selectedCategory = MutableStateFlow<String?>(null)

@@ -28,7 +28,7 @@ data class UserPreferences(
 @Singleton
 class UserPreferencesDataStore @Inject constructor(
     @ApplicationContext private val context: Context,
-) {
+) : PreferencesDataSource {
     private object Keys {
         val DEFAULT_FREQUENCY = intPreferencesKey("default_frequency")
         val DEFAULT_START_MINUTES = intPreferencesKey("default_start_minutes")
@@ -39,7 +39,7 @@ class UserPreferencesDataStore @Inject constructor(
         val QUOTES_SEEDED = booleanPreferencesKey("quotes_seeded")
     }
 
-    val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
+    override val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
         UserPreferences(
             defaultFrequency = prefs[Keys.DEFAULT_FREQUENCY] ?: 3,
             defaultStartMinutes = prefs[Keys.DEFAULT_START_MINUTES] ?: 540,
@@ -53,31 +53,31 @@ class UserPreferencesDataStore @Inject constructor(
         )
     }
 
-    suspend fun updateDefaultFrequency(value: Int) {
+    override suspend fun updateDefaultFrequency(value: Int) {
         context.dataStore.edit { it[Keys.DEFAULT_FREQUENCY] = value }
     }
 
-    suspend fun updateDefaultStartMinutes(value: Int) {
+    override suspend fun updateDefaultStartMinutes(value: Int) {
         context.dataStore.edit { it[Keys.DEFAULT_START_MINUTES] = value }
     }
 
-    suspend fun updateDefaultEndMinutes(value: Int) {
+    override suspend fun updateDefaultEndMinutes(value: Int) {
         context.dataStore.edit { it[Keys.DEFAULT_END_MINUTES] = value }
     }
 
-    suspend fun updateDefaultActiveDays(value: String) {
+    override suspend fun updateDefaultActiveDays(value: String) {
         context.dataStore.edit { it[Keys.DEFAULT_ACTIVE_DAYS] = value }
     }
 
-    suspend fun updateDynamicColor(value: Boolean) {
+    override suspend fun updateDynamicColor(value: Boolean) {
         context.dataStore.edit { it[Keys.DYNAMIC_COLOR] = value }
     }
 
-    suspend fun updateDarkMode(value: DarkModePreference) {
+    override suspend fun updateDarkMode(value: DarkModePreference) {
         context.dataStore.edit { it[Keys.DARK_MODE] = value.name }
     }
 
-    suspend fun setQuotesSeeded() {
+    override suspend fun setQuotesSeeded() {
         context.dataStore.edit { it[Keys.QUOTES_SEEDED] = true }
     }
 }

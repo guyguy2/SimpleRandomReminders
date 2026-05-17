@@ -4,8 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
-import com.happypuppy.simplerandomreminders.data.preferences.UserPreferencesDataStore
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.ui.theme.DarkModePreference
 import com.happypuppy.simplerandomreminders.util.JsonBackupManager
@@ -33,7 +33,7 @@ sealed interface SettingsEvent {
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
-    private val preferencesDataStore: UserPreferencesDataStore,
+    private val preferencesDataStore: PreferencesDataSource,
     private val reminderRepository: ReminderRepository,
 ) : ViewModel() {
 

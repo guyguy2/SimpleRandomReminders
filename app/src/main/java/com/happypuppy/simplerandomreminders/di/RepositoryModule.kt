@@ -1,11 +1,15 @@
 package com.happypuppy.simplerandomreminders.di
 
+import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
+import com.happypuppy.simplerandomreminders.data.preferences.UserPreferencesDataStore
 import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.data.repository.QuoteRepositoryImpl
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepositoryImpl
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderSchedulerImpl
+import com.happypuppy.simplerandomreminders.notification.NotificationPreviewer
+import com.happypuppy.simplerandomreminders.notification.ReminderNotificationManager
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -27,4 +31,16 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindReminderScheduler(impl: ReminderSchedulerImpl): ReminderScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindPreferencesDataSource(
+        impl: UserPreferencesDataStore,
+    ): PreferencesDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindNotificationPreviewer(
+        impl: ReminderNotificationManager,
+    ): NotificationPreviewer
 }

@@ -17,7 +17,7 @@ import javax.inject.Singleton
 @Singleton
 class ReminderNotificationManager @Inject constructor(
     @ApplicationContext private val context: Context,
-) {
+) : NotificationPreviewer {
     private val notificationManager: NotificationManager
         get() = context.getSystemService(NotificationManager::class.java)
 
@@ -91,7 +91,7 @@ class ReminderNotificationManager @Inject constructor(
         notificationManager.notify(reminder.id.toInt(), builder.build())
     }
 
-    fun showPreviewNotification(message: String, soundUri: String?) {
+    override fun showPreviewNotification(message: String, soundUri: String?) {
         val tapIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
