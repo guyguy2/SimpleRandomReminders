@@ -8,6 +8,7 @@ import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -20,7 +21,11 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        // Structured scope: SupervisorJob lets us cancel any in-flight child when pendingResult
+        // finishes, so we never leak coroutines past the receiver's lifecycle.
+        val job = SupervisorJob()
+        val scope = CoroutineScope(Dispatchers.IO + job)
+        scope.launch {
             try {
                 when (intent.action) {
                     ACTION_SHOW_REMINDER -> {
@@ -38,6 +43,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 }
             } finally {
                 pendingResult.finish()
+                job.cancel()
             }
         }
     }

@@ -7,6 +7,7 @@ import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -19,11 +20,16 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
 
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        // Structured scope: SupervisorJob is cancelled inside the finally so the receiver's
+        // coroutine cannot outlive its goAsync() lease.
+        val job = SupervisorJob()
+        val scope = CoroutineScope(Dispatchers.IO + job)
+        scope.launch {
             try {
                 reminderScheduler.rescheduleAllReminders()
             } finally {
                 pendingResult.finish()
+                job.cancel()
             }
         }
     }

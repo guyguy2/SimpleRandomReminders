@@ -8,6 +8,7 @@ import com.happypuppy.simplerandomreminders.data.local.dao.ActionItemDao
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -23,7 +24,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
         if (actionItemId == -1L) return
 
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        // Structured scope: SupervisorJob cancelled inside finally so the receiver's coroutine
+        // cannot outlive its goAsync() lease.
+        val job = SupervisorJob()
+        val scope = CoroutineScope(Dispatchers.IO + job)
+        scope.launch {
             try {
                 when (intent.action) {
                     ACTION_YES -> {
@@ -48,6 +53,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 }
             } finally {
                 pendingResult.finish()
+                job.cancel()
             }
         }
     }
