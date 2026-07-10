@@ -14,17 +14,8 @@ Simple Random Reminders (internal codename: Yapp) is an Android app that deliver
 
 **KMP not applicable.** This is a plain Android module. No multi-module Gradle setup exists.
 
-**Domain layer leaks UI/Android types.**
-`ReminderColor.kt` imports `androidx.compose.ui.graphics.Color` and color constants from `ui/theme/Color.kt`. A domain model should carry no Compose or Android dependency; this creates an upward dependency from `domain` into `ui`.
-
-Before (`domain/model/ReminderColor.kt:4-11`):
-```kotlin
-import androidx.compose.ui.graphics.Color
-import com.happypuppy.simplerandomreminders.ui.theme.ReminderTeal
-// ...
-enum class ReminderColor(val color: Color, val hex: String, val label: String)
-```
-After: Remove `color: Color` from the enum. Add an extension property in the `ui` layer that maps `ReminderColor` to `androidx.compose.ui.graphics.Color`.
+~~**Domain layer leaks UI/Android types.**~~ **DONE Wave 11 (P2-1).**
+`ReminderColor` is now platform-free (`hex` + `label` only). Compose mapping is `ReminderColor.color` extension in `ui/theme/ReminderColorExt.kt`.
 
 **`ReminderSchedulerImpl` lives in `domain/scheduler/`** but it depends on `android.app.AlarmManager`, `android.content.Context`, and `notification.ReminderAlarmReceiver`. The interface belongs in `domain`; the implementation should live in `data` or `notification` to keep `domain` platform-free.
 
@@ -290,7 +281,7 @@ release {
 
 **Sorting is done in-memory in `HomeViewModel`.** `HomeViewModel.kt:52-57`. Room can do this in SQL (`ORDER BY` clause in the DAO). Moving the sort to SQL eliminates the client-side `sortedBy` call on every Flow emission. This matters when the list is large and the sort changes frequently.
 
-**`ReminderColor` holds a `androidx.compose.ui.graphics.Color` instance in a domain enum.** Every `Color` object is allocated at class-load time. While small, it also prevents the domain model from being used outside of a Compose environment (e.g., in a future service or test that does not load the Compose runtime).
+~~**`ReminderColor` holds a `androidx.compose.ui.graphics.Color` instance in a domain enum.**~~ **DONE Wave 11** - Compose mapping is a UI extension only.
 
 **`SortChipRow` and the category chip row in `QuotesScreen` use `Arrangement.spacedBy(8.dp)` inside a `horizontalScroll` `Row`.** These are not `LazyRow` and will measure all chips at once. With many categories this could cause jank. Consider `LazyRow` for the category chips.
 
@@ -408,7 +399,7 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 
 | # | Issue | Location | Effort |
 |---|-------|----------|--------|
-| P2-1 | `ReminderColor` imports Compose types into domain layer - extract color mapping to UI layer | `domain/model/ReminderColor.kt` | S |
+| P2-1 | ~~`ReminderColor` imports Compose types into domain layer~~ **DONE Wave 11** - UI ext `ReminderColor.color` in `ui/theme/ReminderColorExt.kt` | `domain/model/ReminderColor.kt` | S |
 | P2-2 | `UserPreferencesDataStore` has no interface - blocks ViewModel unit testing | `data/preferences/UserPreferencesDataStore.kt` | S |
 | P2-3 | Navigation side-effect via lambda in `save(onSuccess)` - use `Channel`/`SharedFlow` | `ReminderEditorViewModel.kt:157` | S |
 | P2-4 | `searchExpanded` lost on config change - move to ViewModel UiState | `HomeScreen.kt:67`, `QuotesScreen.kt:50` | S |

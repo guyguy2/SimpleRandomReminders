@@ -138,13 +138,21 @@
 - Verification: `./gradlew assembleDebug testDebugUnitTest --no-daemon` PASS. Tests **36/36** unchanged.
 - Next session resume point: P2-1 domain-free `ReminderColor` (no Compose `Color` in domain - map in UI layer), or P2-3 nav one-shot events via `Channel`, or strings.xml extraction.
 
-## Next Session Resume (post Wave 10) — canonical
+## Session 2026-07-10 - Wave 11
 
-- **Baseline:** assembleDebug + **36/36** unit tests. All listed P1 items closed (incl. widget EntryPoint residual).
+- **P2-1 closed:** Domain-free `ReminderColor` - no Compose types in domain.
+  - `domain/model/ReminderColor.kt` keeps only `hex` + `label` (plus `fromHex`).
+  - UI mapping: `val ReminderColor.color: Color` in `ui/theme/ReminderColorExt.kt` (maps to existing `ReminderTeal` etc.).
+  - Call sites: `ColorPickerRow`, `ReminderCard` import the extension. Data/util (`EntityMappers`, JSON backup, PDF) already used `.hex` only - unchanged.
+- Verification: `./gradlew assembleDebug testDebugUnitTest --no-daemon` PASS. Tests **36/36** unchanged.
+- Next session resume point: P2-3 nav one-shot events via `Channel`, or P2-5 strings.xml extraction.
+
+## Next Session Resume (post Wave 11) — canonical
+
+- **Baseline:** assembleDebug + **36/36** unit tests. P1 closed; P2-1 domain-free `ReminderColor` closed.
 - **Do next (pick one):**
-  1. **P2-1:** Domain-free `ReminderColor` (no Compose Color in domain; UI extension for `Color`)
-  2. **P2-3:** Nav one-shot events via `Channel` (replace `save(onSuccess)` lambda)
-  3. **P2-5:** strings.xml extraction for hardcoded UI copy
-  4. Optional: `MainActivity` bare `CoroutineScope` -> `lifecycleScope`; DAO `@Singleton` annotations
-- **Resume prompt:** Read Wave 10 + open P2 rows in `IMPROVEMENTS.md`. Prefer domain-free `ReminderColor`.
+  1. **P2-3:** Nav one-shot events via `Channel` (replace `save(onSuccess)` lambda)
+  2. **P2-5:** strings.xml extraction for hardcoded UI copy
+  3. Optional: `MainActivity` bare `CoroutineScope` -> `lifecycleScope`; DAO `@Singleton` annotations
+- **Resume prompt:** Read Wave 11 + open P2 rows in `IMPROVEMENTS.md`. Prefer nav `Channel` or strings.xml.
 
