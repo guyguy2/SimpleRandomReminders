@@ -183,7 +183,7 @@ withTimeout(10_000) {
 
 **`QuotesViewModel.seedQuotesIfNeeded()` calls `preferencesDataStore.preferences.first()` inside `init`.** This suspends once on the first collection. It is safe but could race with the first UI subscription. It would be cleaner to check the seeded flag as part of the existing `uiState` flow derivation rather than in `init`.
 
-**`ReminderWidget.provideGlance` creates and closes a `Room` database instance on every widget update.** `ReminderWidget.kt:31-36`. Opening and closing a Room database is expensive. This bypasses DI entirely and creates a second database connection. Use Hilt's `EntryPointAccessors` or pass the repository through a static singleton to reuse the existing database connection.
+~~**`ReminderWidget.provideGlance` creates and closes a `Room` database instance on every widget update.**~~ **DONE Wave 10 (P1-2 residual).** Widget resolves `ReminderRepository` via Hilt `WidgetEntryPoint` + `EntryPointAccessors.fromApplication`, reusing the app singleton DB (no bare `Room.databaseBuilder` / `db.close()`).
 
 ---
 
@@ -286,7 +286,7 @@ release {
 
 **N+1 database query in `getAllReminders()` flow.** Already covered in section 5. With 50+ reminders, emitting the Flow on every Room change (which happens on every alarm fire) will trigger 50+ sequential queries.
 
-**`ReminderWidget` opens a new Room connection on every update.** `ReminderWidget.kt:31-36`. Glance widgets can update frequently (on refresh, on app widget update broadcasts). Each update builds a new `Room.databaseBuilder`, which initialises schema validation and WAL mode setup. This is the most expensive per-call operation in the codebase. Cache the database reference or use `EntryPointAccessors`.
+~~**`ReminderWidget` opens a new Room connection on every update.**~~ **DONE Wave 10.** See Concurrency section; uses `EntryPointAccessors` + `WidgetEntryPoint.reminderRepository()`.
 
 **Sorting is done in-memory in `HomeViewModel`.** `HomeViewModel.kt:52-57`. Room can do this in SQL (`ORDER BY` clause in the DAO). Moving the sort to SQL eliminates the client-side `sortedBy` call on every Flow emission. This matters when the list is large and the sort changes frequently.
 
@@ -397,7 +397,7 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 | # | Issue | Location | Effort |
 |---|-------|----------|--------|
 | P1-1 | N+1 query in `getAllReminders` / `searchReminders` - use `@Relation` + `@Transaction` | `ReminderRepositoryImpl.kt:19-33` | M |
-| P1-2 | `ReminderWidget` creates a new Room DB connection on every update - use EntryPointAccessors | `ReminderWidget.kt:31-36` | M |
+| P1-2 | ~~`ReminderWidget` creates a new Room DB connection on every update~~ **DONE Wave 5 (tap) + Wave 10 (EntryPointAccessors residual)** | `ReminderWidget.kt` / `WidgetEntryPoint.kt` | M |
 | P1-3 | No tests - add `kotlinx-coroutines-test`, `turbine`, and at minimum test `RandomTimeGenerator` and `HomeViewModel` | project-wide | L |
 | P1-4 | ~~Bare `CoroutineScope` in `BroadcastReceiver`s - replace with structured scopes~~ **DONE Wave 8** | `ReminderAlarmReceiver.kt`, `BootReceiver.kt`, `NotificationActionReceiver.kt` | S |
 | P1-5 | ~~`backup_rules.xml` / `data_extraction_rules.xml` unconfigured~~ **DONE Wave 9** | `app/src/main/res/xml/` | S |

@@ -129,13 +129,22 @@
 - All IMPROVEMENTS.md P1 items closed except any historical P1-6 (export stubs - already fixed earlier waves) and remaining open work is P2+.
 - Next session resume point: P1-2 residual (widget still builds its own Room DB via `Room.databaseBuilder` - use Hilt EntryPoint), or P2 items (domain-free `ReminderColor`, nav events Channel, strings.xml extraction).
 
-## Next Session Resume (post Wave 9) — canonical
+## Session 2026-07-10 - Wave 10
 
-- **Baseline:** assembleDebug + **36/36** unit tests. P1-4 receivers, P1-5 backup exclusions, P1-7 schema export done.
+- **P1-2 residual closed**: `ReminderWidget` no longer opens Room via bare `Room.databaseBuilder` / `db.close()` on every update.
+  - Added `WidgetEntryPoint` (`@EntryPoint` / `@InstallIn(SingletonComponent)`) exposing `reminderRepository(): ReminderRepository`.
+  - `provideGlance` resolves deps with `EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)` and calls `getActiveReminders()` on the app singleton graph (same DB as the rest of the app).
+  - UI behaviour unchanged: random active message, "No active reminders" empty state, "Tap to open" on failure, tap launches `MainActivity`.
+- Verification: `./gradlew assembleDebug testDebugUnitTest --no-daemon` PASS. Tests **36/36** unchanged.
+- Next session resume point: P2-1 domain-free `ReminderColor` (no Compose `Color` in domain - map in UI layer), or P2-3 nav one-shot events via `Channel`, or strings.xml extraction.
+
+## Next Session Resume (post Wave 10) — canonical
+
+- **Baseline:** assembleDebug + **36/36** unit tests. All listed P1 items closed (incl. widget EntryPoint residual).
 - **Do next (pick one):**
-  1. **P1-2 residual:** `ReminderWidget` still opens Room via bare `databaseBuilder` — switch to Hilt `EntryPointAccessors`
-  2. Domain-free `ReminderColor` (no Compose Color in domain)
-  3. Nav one-shot events via `Channel`
-  4. strings.xml extraction for hardcoded UI copy
-- **Resume prompt:** Read Wave 8–9 notes + open P1/P2 rows in `IMPROVEMENTS.md`. Prefer widget EntryPoint (correctness/perf).
+  1. **P2-1:** Domain-free `ReminderColor` (no Compose Color in domain; UI extension for `Color`)
+  2. **P2-3:** Nav one-shot events via `Channel` (replace `save(onSuccess)` lambda)
+  3. **P2-5:** strings.xml extraction for hardcoded UI copy
+  4. Optional: `MainActivity` bare `CoroutineScope` -> `lifecycleScope`; DAO `@Singleton` annotations
+- **Resume prompt:** Read Wave 10 + open P2 rows in `IMPROVEMENTS.md`. Prefer domain-free `ReminderColor`.
 

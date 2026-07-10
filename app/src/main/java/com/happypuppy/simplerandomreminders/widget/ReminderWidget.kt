@@ -1,6 +1,7 @@
 package com.happypuppy.simplerandomreminders.widget
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -17,11 +18,9 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.compose.ui.graphics.Color
 import androidx.glance.unit.ColorProvider
-import androidx.room.Room
 import com.happypuppy.simplerandomreminders.MainActivity
-import com.happypuppy.simplerandomreminders.data.local.YappDatabase
+import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -30,14 +29,12 @@ class ReminderWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val reminderText = withContext(Dispatchers.IO) {
             try {
-                val db = Room.databaseBuilder(
-                    context,
-                    YappDatabase::class.java,
-                    "yapp_database",
-                ).build()
-                val activeReminders = db.reminderDao().getActiveWithActions()
-                db.close()
-                activeReminders.randomOrNull()?.reminder?.message ?: "No active reminders"
+                val entryPoint = EntryPointAccessors.fromApplication(
+                    context.applicationContext,
+                    WidgetEntryPoint::class.java,
+                )
+                val activeReminders = entryPoint.reminderRepository().getActiveReminders()
+                activeReminders.randomOrNull()?.message ?: "No active reminders"
             } catch (_: Exception) {
                 "Tap to open"
             }
