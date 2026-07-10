@@ -128,3 +128,14 @@
 - Verification: `./gradlew assembleDebug testDebugUnitTest --no-daemon` PASS (tests unchanged 36/36).
 - All IMPROVEMENTS.md P1 items closed except any historical P1-6 (export stubs - already fixed earlier waves) and remaining open work is P2+.
 - Next session resume point: P1-2 residual (widget still builds its own Room DB via `Room.databaseBuilder` - use Hilt EntryPoint), or P2 items (domain-free `ReminderColor`, nav events Channel, strings.xml extraction).
+
+## Next Session Resume (post Wave 9) — canonical
+
+- **Baseline:** assembleDebug + **36/36** unit tests. P1-4 receivers, P1-5 backup exclusions, P1-7 schema export done.
+- **Do next (pick one):**
+  1. **P1-2 residual:** `ReminderWidget` still opens Room via bare `databaseBuilder` — switch to Hilt `EntryPointAccessors`
+  2. Domain-free `ReminderColor` (no Compose Color in domain)
+  3. Nav one-shot events via `Channel`
+  4. strings.xml extraction for hardcoded UI copy
+- **Resume prompt:** Read Wave 8–9 notes + open P1/P2 rows in `IMPROVEMENTS.md`. Prefer widget EntryPoint (correctness/perf).
+
