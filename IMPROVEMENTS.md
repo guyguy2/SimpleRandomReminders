@@ -411,7 +411,7 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 | P1-1 | N+1 query in `getAllReminders` / `searchReminders` - use `@Relation` + `@Transaction` | `ReminderRepositoryImpl.kt:19-33` | M |
 | P1-2 | `ReminderWidget` creates a new Room DB connection on every update - use EntryPointAccessors | `ReminderWidget.kt:31-36` | M |
 | P1-3 | No tests - add `kotlinx-coroutines-test`, `turbine`, and at minimum test `RandomTimeGenerator` and `HomeViewModel` | project-wide | L |
-| P1-4 | Bare `CoroutineScope` in `BroadcastReceiver`s - replace with structured scopes | `ReminderAlarmReceiver.kt:23`, `BootReceiver.kt:21` | S |
+| P1-4 | ~~Bare `CoroutineScope` in `BroadcastReceiver`s - replace with structured scopes~~ **DONE Wave 8** | `ReminderAlarmReceiver.kt`, `BootReceiver.kt`, `NotificationActionReceiver.kt` | S |
 | P1-5 | `backup_rules.xml` / `data_extraction_rules.xml` are unconfigured - user reminder data backs up to Google by default | `app/src/main/res/xml/` | S |
 | P1-6 | `SettingsScreen` PDF/JSON export stubs are broken / non-functional | `SettingsScreen.kt:53-91` | M |
 | P1-7 | `exportSchema = false` prevents migration verification - enable and commit schema | `YappDatabase.kt:16` | S |

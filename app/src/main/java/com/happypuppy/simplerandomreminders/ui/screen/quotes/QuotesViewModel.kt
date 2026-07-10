@@ -1,14 +1,12 @@
 package com.happypuppy.simplerandomreminders.ui.screen.quotes
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
+import com.happypuppy.simplerandomreminders.data.quotes.BundledQuotesLoader
 import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,16 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import javax.inject.Inject
-
-@Serializable
-private data class QuoteJson(
-    val text: String,
-    val author: String,
-    val category: String,
-)
 
 data class QuotesUiState(
     val quotes: List<Quote> = emptyList(),
@@ -38,9 +27,9 @@ data class QuotesUiState(
 
 @HiltViewModel
 class QuotesViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
     private val quoteRepository: QuoteRepository,
     private val preferencesDataStore: PreferencesDataSource,
+    private val bundledQuotesLoader: BundledQuotesLoader,
 ) : ViewModel() {
 
     private val selectedCategory = MutableStateFlow<String?>(null)
@@ -89,11 +78,7 @@ class QuotesViewModel @Inject constructor(
         viewModelScope.launch {
             val prefs = preferencesDataStore.preferences.first()
             if (!prefs.quotesSeeded) {
-                val jsonString = context.resources.openRawResource(R.raw.quotes)
-                    .bufferedReader().readText()
-                val quoteJsonList = Json.decodeFromString<List<QuoteJson>>(jsonString)
-                val quotes = quoteJsonList.map { Quote(text = it.text, author = it.author, category = it.category) }
-                quoteRepository.seedQuotes(quotes)
+                quoteRepository.seedQuotes(bundledQuotesLoader.loadBundledQuotes())
                 preferencesDataStore.setQuotesSeeded()
             }
         }

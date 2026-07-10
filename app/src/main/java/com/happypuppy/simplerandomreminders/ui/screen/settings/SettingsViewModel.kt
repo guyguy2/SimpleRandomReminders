@@ -1,6 +1,5 @@
 package com.happypuppy.simplerandomreminders.ui.screen.settings
 
-import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,10 +7,8 @@ import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSour
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.ui.theme.DarkModePreference
-import com.happypuppy.simplerandomreminders.util.JsonBackupManager
-import com.happypuppy.simplerandomreminders.util.PdfExporter
+import com.happypuppy.simplerandomreminders.util.ReminderBackupExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,9 +29,9 @@ sealed interface SettingsEvent {
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    @ApplicationContext private val appContext: Context,
     private val preferencesDataStore: PreferencesDataSource,
     private val reminderRepository: ReminderRepository,
+    private val backupExporter: ReminderBackupExporter,
 ) : ViewModel() {
 
     val preferences: StateFlow<UserPreferences> = preferencesDataStore.preferences
@@ -67,12 +64,19 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { preferencesDataStore.updateDarkMode(value) }
     }
 
-    fun exportPdf(uri: Uri) {
+    fun exportPdf(uri: Uri) = exportPdf(uri.toString())
+
+    fun exportJson(uri: Uri) = exportJson(uri.toString())
+
+    fun importJson(uri: Uri) = importJson(uri.toString())
+
+    /** Test-friendly overload that avoids constructing [Uri] on the JVM unit-test classpath. */
+    fun exportPdf(uriString: String) {
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val reminders = reminderRepository.getAllReminders().first()
-                    PdfExporter.exportToPdf(appContext, reminders, uri)
+                    backupExporter.exportPdf(reminders, uriString)
                     reminders.size
                 }
             }.onSuccess { count ->
@@ -83,12 +87,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun exportJson(uri: Uri) {
+    fun exportJson(uriString: String) {
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val reminders = reminderRepository.getAllReminders().first()
-                    JsonBackupManager.exportToJson(appContext, reminders, uri)
+                    backupExporter.exportJson(reminders, uriString)
                     reminders.size
                 }
             }.onSuccess { count ->
@@ -99,11 +103,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun importJson(uri: Uri) {
+    fun importJson(uriString: String) {
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val imported = JsonBackupManager.importFromJson(appContext, uri)
+                    val imported = backupExporter.importJson(uriString)
                     imported.forEach { reminderRepository.insertReminder(it) }
                     imported.size
                 }
@@ -115,3 +119,4 @@ class SettingsViewModel @Inject constructor(
         }
     }
 }
+

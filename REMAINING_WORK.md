@@ -105,3 +105,14 @@
 - Verification: `./gradlew assembleDebug` PASS (56s). `./gradlew testDebugUnitTest` PASS, 20/20 unchanged (1 placeholder + 11 `ReminderEditorViewModelTest` + 8 `HomeViewModelTest`). No new tests this wave - the change is pure lifecycle wiring of an existing `goAsync()` path. `./gradlew assembleRelease` not re-run (no build-config / proguard / dep-runtime changes).
 - IMPROVEMENTS.md P1-4 is now closed. Remaining P1 items: P1-5 backup/data-extraction rules, P1-7 Room `exportSchema = true`. The deeper IMPROVEMENTS.md observation about adding a per-call timeout around `reminderRepository.getReminderById(...)` in `ReminderAlarmReceiver` (DB-lock hang risk) is *not* addressed here - flagged as a follow-up since it is a separate behavioural change.
 - Next session resume point: `SettingsViewModelTest` (export/import success + error event paths using the existing `FakeReminderRepository` + a fake exporter seam), then `QuotesViewModelTest`. After tests: P1-5 backup/data-extraction rules and P1-7 Room `exportSchema = true` (small, mechanical).
+
+## Session 2026-07-10 - Wave 8b (secondary)
+
+- P1-4 already landed (`571a8c3`); this session added the deferred ViewModel tests.
+- **Seams for testability** (Wave-7 pattern):
+  - `ReminderBackupExporter` + `DefaultReminderBackupExporter` wraps `PdfExporter` / `JsonBackupManager`. Destinations are URI *strings* so JVM tests avoid android.jar `Uri` stubs (`Uri.EMPTY` is null there). Bound in `RepositoryModule`. `SettingsViewModel` no longer depends on `@ApplicationContext`.
+  - `BundledQuotesLoader` + `RawResourceBundledQuotesLoader` loads `res/raw/quotes`. `QuotesViewModel` no longer depends on `@ApplicationContext`.
+- **`SettingsViewModelTest`** (9): preference write-through (frequency, dark mode, StateFlow seed), PDF/JSON export success + error events, JSON import success (inserts with fresh ids) + error (no insert). Fakes: `FakeReminderBackupExporter`, existing `FakeReminderRepository` / `FakePreferencesDataSource`.
+- **`QuotesViewModelTest`** (7): unfiltered list + categories, category filter, clear category, search precedence over category, clear search restores category, seed-when-unseeded, skip-seed-when-already-seeded. Fakes: `FakeQuoteRepository`, `FakeBundledQuotesLoader`.
+- Verification: `./gradlew assembleDebug testDebugUnitTest` PASS. Tests 36/36 (1 placeholder + 8 Home + 11 Editor + 9 Settings + 7 Quotes).
+- Next session resume point: P1-5 backup/data-extraction rules, P1-7 Room `exportSchema = true`.
