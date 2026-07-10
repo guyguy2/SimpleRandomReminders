@@ -55,6 +55,12 @@ android {
     }
 }
 
+// Room schema export (P1-7): JSON snapshots under app/schemas/ are committed
+// so migrations can be reviewed and verified against a baseline.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

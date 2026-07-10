@@ -32,16 +32,7 @@ After: Remove `color: Color` from the enum. Add an extension property in the `ui
 
 **No convention plugins.** With a single module this is low priority, but the build file duplicates settings that would normally live in a shared plugin. Worth noting if the project ever grows.
 
-**`exportSchema = false` in `YappDatabase`.** Schema export should be enabled (a directory checked into source control) so Room migrations can be verified and the schema documented:
-```kotlin
-@Database(entities = [...], version = 1, exportSchema = true)
-```
-Add to `build.gradle.kts`:
-```kotlin
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
-}
-```
+~~**`exportSchema = false` in `YappDatabase`.**~~ **DONE Wave 9 (P1-7).** `exportSchema = true` with `ksp { arg("room.schemaLocation", "$projectDir/schemas") }`; baseline snapshot committed at `app/schemas/.../YappDatabase/1.json`.
 
 ---
 
@@ -313,10 +304,7 @@ release {
 
 **`ReminderAlarmReceiver` is `exported="false"` but the intent actions are public string constants.** `ReminderAlarmReceiver.kt:46-48`. Any app that knows the action string can in principle send a broadcast if the receiver were ever changed to exported. The intent actions themselves are fine, but the `EXTRA_REMINDER_ID` is a Long with no authentication. Since the receiver is not exported this is low risk.
 
-**Backup and data extraction rules are unconfigured placeholders.** `backup_rules.xml` and `data_extraction_rules.xml` contain only commented-out template content. With `android:allowBackup="true"` in the manifest, the Room database and DataStore preferences are backed up to Google Drive by default. This means reminder data (and any PII a user stores in reminder messages) may be uploaded without the user's explicit knowledge. Either:
-1. Add exclusion rules for the Room database and DataStore files.
-2. Set `android:allowBackup="false"` if backup is not a desired feature.
-3. Implement explicit backup via the JSON export feature and exclude automatic backup.
+~~**Backup and data extraction rules are unconfigured placeholders.**~~ **DONE Wave 9 (P1-5).** `backup_rules.xml` and `data_extraction_rules.xml` exclude Room (`yapp_database` + WAL/journal) and DataStore (`files/datastore/`) from cloud backup and device-transfer. Portability remains via Settings JSON export/import.
 
 **`requestExactAlarmPermissionIfNeeded` in `MainActivity` unconditionally navigates to system settings.** `MainActivity.kt:73-78`. This happens synchronously in `onCreate` without explanation or a rationale dialog. On first launch, users will be unexpectedly sent to the system settings screen before they have interacted with the app. Show a rationale dialog first.
 
@@ -412,9 +400,9 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 | P1-2 | `ReminderWidget` creates a new Room DB connection on every update - use EntryPointAccessors | `ReminderWidget.kt:31-36` | M |
 | P1-3 | No tests - add `kotlinx-coroutines-test`, `turbine`, and at minimum test `RandomTimeGenerator` and `HomeViewModel` | project-wide | L |
 | P1-4 | ~~Bare `CoroutineScope` in `BroadcastReceiver`s - replace with structured scopes~~ **DONE Wave 8** | `ReminderAlarmReceiver.kt`, `BootReceiver.kt`, `NotificationActionReceiver.kt` | S |
-| P1-5 | `backup_rules.xml` / `data_extraction_rules.xml` are unconfigured - user reminder data backs up to Google by default | `app/src/main/res/xml/` | S |
+| P1-5 | ~~`backup_rules.xml` / `data_extraction_rules.xml` unconfigured~~ **DONE Wave 9** | `app/src/main/res/xml/` | S |
 | P1-6 | `SettingsScreen` PDF/JSON export stubs are broken / non-functional | `SettingsScreen.kt:53-91` | M |
-| P1-7 | `exportSchema = false` prevents migration verification - enable and commit schema | `YappDatabase.kt:16` | S |
+| P1-7 | ~~`exportSchema = false`~~ **DONE Wave 9** - schema at `app/schemas/.../YappDatabase/1.json` | `YappDatabase.kt` | S |
 
 ### P2 - Medium Priority (technical debt)
 

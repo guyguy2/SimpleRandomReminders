@@ -116,3 +116,15 @@
 - **`QuotesViewModelTest`** (7): unfiltered list + categories, category filter, clear category, search precedence over category, clear search restores category, seed-when-unseeded, skip-seed-when-already-seeded. Fakes: `FakeQuoteRepository`, `FakeBundledQuotesLoader`.
 - Verification: `./gradlew assembleDebug testDebugUnitTest` PASS. Tests 36/36 (1 placeholder + 8 Home + 11 Editor + 9 Settings + 7 Quotes).
 - Next session resume point: P1-5 backup/data-extraction rules, P1-7 Room `exportSchema = true`.
+
+## Session 2026-07-10 - Wave 9
+
+- **P1-5 closed**: Configured Auto Backup / data extraction exclusions so sensitive data is not cloud-backed by default.
+  - `backup_rules.xml` (fullBackupContent path) and `data_extraction_rules.xml` (API 31+ cloud-backup + device-transfer) exclude:
+    - Room DB `yapp_database` (+ `-shm` / `-wal` / `-journal`)
+    - DataStore prefs directory `datastore/` under the files domain
+  - Manifest still has `allowBackup="true"`; non-sensitive paths may still backup. Intentional portability remains Settings JSON export/import.
+- **P1-7 closed**: Room `exportSchema = true` on `YappDatabase`; `ksp { arg("room.schemaLocation", "$projectDir/schemas") }` in `app/build.gradle.kts`. Committed baseline `app/schemas/com.happypuppy.simplerandomreminders.data.local.YappDatabase/1.json` (v1, identityHash `ccacd6effd92a6c1d533e5f652cdc48e`).
+- Verification: `./gradlew assembleDebug testDebugUnitTest --no-daemon` PASS (tests unchanged 36/36).
+- All IMPROVEMENTS.md P1 items closed except any historical P1-6 (export stubs - already fixed earlier waves) and remaining open work is P2+.
+- Next session resume point: P1-2 residual (widget still builds its own Room DB via `Room.databaseBuilder` - use Hilt EntryPoint), or P2 items (domain-free `ReminderColor`, nav events Channel, strings.xml extraction).

@@ -1,19 +1,25 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Data extraction rules (API 31+). Cloud backup excludes sensitive local data;
+  device-to-device transfer keeps the same exclusions so a cable migrate does
+  not silently move PII either. Intentional portability is via Settings JSON
+  export/import (and PDF export for human-readable snapshots).
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- Room DB + WAL/journal — reminder text, schedules, action items, quotes seed -->
+        <exclude domain="database" path="yapp_database" />
+        <exclude domain="database" path="yapp_database-shm" />
+        <exclude domain="database" path="yapp_database-wal" />
+        <exclude domain="database" path="yapp_database-journal" />
+        <!-- DataStore Preferences (default frequency, dark mode, etc.) -->
+        <exclude domain="file" path="datastore/" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="database" path="yapp_database" />
+        <exclude domain="database" path="yapp_database-shm" />
+        <exclude domain="database" path="yapp_database-wal" />
+        <exclude domain="database" path="yapp_database-journal" />
+        <exclude domain="file" path="datastore/" />
     </device-transfer>
-    -->
 </data-extraction-rules>

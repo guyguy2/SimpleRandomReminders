@@ -12,7 +12,7 @@ import com.happypuppy.simplerandomreminders.data.local.entity.ReminderEntity
 @Database(
     entities = [ReminderEntity::class, ActionItemEntity::class, QuoteEntity::class],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class YappDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao
