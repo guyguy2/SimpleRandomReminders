@@ -10,9 +10,11 @@ import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import com.happypuppy.simplerandomreminders.notification.NotificationPreviewer
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -33,6 +35,12 @@ data class EditorUiState(
     val validationError: String? = null,
 )
 
+/** One-shot events the editor screen reacts to (navigation), delivered via [ReminderEditorViewModel.events]. */
+sealed interface EditorEvent {
+    /** The reminder was persisted (and scheduled if active); the screen should navigate back. */
+    data object Saved : EditorEvent
+}
+
 @HiltViewModel
 class ReminderEditorViewModel @Inject constructor(
     private val reminderRepository: ReminderRepository,
@@ -43,6 +51,9 @@ class ReminderEditorViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(EditorUiState())
     val uiState: StateFlow<EditorUiState> = _uiState
+
+    private val _events = Channel<EditorEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
 
     private var existingReminder: Reminder? = null
 
@@ -154,7 +165,7 @@ class ReminderEditorViewModel @Inject constructor(
         }
     }
 
-    fun save(onSuccess: () -> Unit) {
+    fun save() {
         val state = _uiState.value
         if (state.message.isBlank()) {
             _uiState.update { it.copy(validationError = "Reminder message cannot be empty") }
@@ -216,7 +227,7 @@ class ReminderEditorViewModel @Inject constructor(
             }
 
             _uiState.update { it.copy(isSaving = false) }
-            onSuccess()
+            _events.send(EditorEvent.Saved)
         }
     }
 }

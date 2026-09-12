@@ -1,5 +1,6 @@
 package com.happypuppy.simplerandomreminders.ui.screen.editor
 
+import app.cash.turbine.test
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
@@ -118,14 +119,15 @@ class ReminderEditorViewModelTest {
         vm.loadReminder(reminderId = -1L)
         vm.onMessageChanged("   ")
 
-        var called = false
-        vm.save { called = true }
+        vm.events.test {
+            vm.save()
+            expectNoEvents()
+        }
 
         assertEquals(
             "Reminder message cannot be empty",
             vm.uiState.value.validationError,
         )
-        assertFalse(called)
         assertTrue(repo.currentReminders().isEmpty())
         assertTrue(scheduler.scheduled.isEmpty())
     }
@@ -138,14 +140,15 @@ class ReminderEditorViewModelTest {
         vm.onStartTimeChanged(600)
         vm.onEndTimeChanged(600)
 
-        var called = false
-        vm.save { called = true }
+        vm.events.test {
+            vm.save()
+            expectNoEvents()
+        }
 
         assertEquals(
             "End time must be after start time",
             vm.uiState.value.validationError,
         )
-        assertFalse(called)
         assertTrue(scheduler.scheduled.isEmpty())
     }
 
@@ -153,7 +156,7 @@ class ReminderEditorViewModelTest {
     fun `onMessageChanged clears existing validationError`() = runTest {
         val vm = viewModel()
         vm.loadReminder(reminderId = -1L)
-        vm.save { /* triggers blank-message error */ }
+        vm.save() // triggers blank-message error
         assertNotNull(vm.uiState.value.validationError)
 
         vm.onMessageChanged("now valid")
@@ -169,10 +172,13 @@ class ReminderEditorViewModelTest {
         vm.loadReminder(reminderId = -1L)
         vm.onMessageChanged("stretch")
 
-        var success = false
-        vm.save { success = true }
+        vm.events.test {
+            vm.save()
+            assertEquals(EditorEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
 
-        assertTrue(success)
+        assertFalse(vm.uiState.value.isSaving)
         assertEquals(1, repo.currentReminders().size)
         val saved = repo.currentReminders().single()
         assertEquals("stretch", saved.message)
@@ -199,10 +205,12 @@ class ReminderEditorViewModelTest {
         vm.onMessageChanged("updated")
         vm.onFrequencyChanged(4)
 
-        var success = false
-        vm.save { success = true }
+        vm.events.test {
+            vm.save()
+            assertEquals(EditorEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
 
-        assertTrue(success)
         val stored = repo.currentReminders().single()
         assertEquals(11L, stored.id)
         assertEquals("updated", stored.message)
@@ -228,10 +236,12 @@ class ReminderEditorViewModelTest {
         vm.loadReminder(reminderId = 21L)
         vm.onMessageChanged("still snoozed")
 
-        var success = false
-        vm.save { success = true }
+        vm.events.test {
+            vm.save()
+            assertEquals(EditorEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
 
-        assertTrue(success)
         // Still cancels any pre-existing alarm to be safe, but never schedules an inactive one.
         assertEquals(1, scheduler.cancelled.size)
         assertTrue(scheduler.scheduled.isEmpty())
@@ -247,7 +257,7 @@ class ReminderEditorViewModelTest {
         vm.onActionItemQuestionChanged(0, "did you?")
         // Leave index 1 blank — it should be dropped.
 
-        vm.save { }
+        vm.save()
 
         val saved = repo.currentReminders().single()
         assertEquals(listOf("did you?"), saved.actionItems.map { it.question })

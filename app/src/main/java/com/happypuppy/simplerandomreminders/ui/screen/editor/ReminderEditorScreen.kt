@@ -69,6 +69,14 @@ fun ReminderEditorScreen(
         }
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                EditorEvent.Saved -> onNavigateBack()
+            }
+        }
+    }
+
     val soundPickerLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -89,7 +97,7 @@ fun ReminderEditorScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = { viewModel.save(onSuccess = onNavigateBack) },
+                onClick = viewModel::save,
                 containerColor = MaterialTheme.colorScheme.primary,
             ) {
                 Icon(Icons.Default.Check, contentDescription = "Save")
