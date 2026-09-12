@@ -20,8 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.ui.theme.color
 
@@ -75,9 +79,15 @@ fun ReminderCard(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            // Tell TalkBack which reminder this switch controls, not just "Switch, on".
+            val toggleDescription = stringResource(
+                if (reminder.isActive) R.string.a11y_disable_reminder else R.string.a11y_enable_reminder,
+                reminder.message,
+            )
             Switch(
                 checked = reminder.isActive,
                 onCheckedChange = { onToggle() },
+                modifier = Modifier.semantics { contentDescription = toggleDescription },
             )
         }
     }

@@ -2,4 +2,8 @@
     <string name="app_name">Simple Random Reminders</string>
     <string name="notification_channel_name">Reminders</string>
     <string name="notification_channel_description">Random reminder notifications</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_enable_reminder">Enable reminder: %1$s</string>
+    <string name="a11y_disable_reminder">Disable reminder: %1$s</string>
 </resources>
