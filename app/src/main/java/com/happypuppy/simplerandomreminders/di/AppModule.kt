@@ -27,11 +27,14 @@ object AppModule {
         ).build()
 
     @Provides
+    @Singleton
     fun provideReminderDao(db: YappDatabase): ReminderDao = db.reminderDao()
 
     @Provides
+    @Singleton
     fun provideActionItemDao(db: YappDatabase): ActionItemDao = db.actionItemDao()
 
     @Provides
+    @Singleton
     fun provideQuoteDao(db: YappDatabase): QuoteDao = db.quoteDao()
 }
