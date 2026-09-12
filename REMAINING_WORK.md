@@ -147,12 +147,27 @@
 - Verification: `./gradlew assembleDebug testDebugUnitTest --no-daemon` PASS. Tests **36/36** unchanged.
 - Next session resume point: P2-3 nav one-shot events via `Channel`, or P2-5 strings.xml extraction.
 
-## Next Session Resume (post Wave 11) — canonical
+## Session 2026-09-12 - Wave 12
 
-- **Baseline:** assembleDebug + **36/36** unit tests. P1 closed; P2-1 domain-free `ReminderColor` closed.
+- Baseline: `assembleDebug testDebugUnitTest` PASS, 36/36 tests.
+- Environment note: the JDK 17 dir under `~/.gradle/jdks/eclipse_adoptium-17-aarch64-os_x.2/` is a wrapper folder; the real home is `.../jdk-17.0.19+10/Contents/Home` (must be used as `JAVA_HOME`).
+- **P2-3 closed** (`2072cff`): `ReminderEditorViewModel.save()` emits `EditorEvent.Saved` via a buffered `Channel` (`events`); screen collects in `LaunchedEffect(viewModel)`. Tests assert on the channel with Turbine.
+- **P2-9 closed** (`37bc21d`): `IntentCompat.getParcelableExtra` for the ringtone picker result.
+- **MainActivity lifecycleScope** (`04c5ecf`): `verifyScheduling()` uses `lifecycleScope.launch(Dispatchers.IO)`.
+- **P3-6 closed** (`ec3e6d2`): DAO providers `@Singleton`.
+- **P2-11 / P2-12 closed** (`5d0ead9`): switch contentDescription via `a11y_enable_reminder` / `a11y_disable_reminder` strings; color swatches `selectable(role = RadioButton)` + label.
+- **RandomTimeGeneratorTest** (`6db3331`): 8 tests (P1-3 residual).
+- **P2-8 closed** (`9ff7249`): `DarkModePreference` moved to `domain/model`.
+- **P2-4 closed** (`9d092d6`): `searchExpanded` uses `rememberSaveable`.
+- Verification: `assembleDebug testDebugUnitTest` PASS. Tests **44/44** (1 placeholder + 8 Home + 11 Editor + 9 Settings + 7 Quotes + 8 RandomTimeGenerator).
+- New issues logged in IMPROVEMENTS.md as W12-1..W12-6 (alarm reshuffle on every launch, editor save failure path, search collapse keeps query, duplicate fallback minutes, receiver timeout, annotation-target warning).
+
+## Next Session Resume (post Wave 12) - canonical
+
+- **Baseline:** assembleDebug + **44/44** unit tests. All P0/P1 closed. Open P2: P2-5 strings.xml extraction, P2-6 `formatMinutes` dedupe, P2-7 `activeDays` TypeConverter, P2-10 exact-alarm rationale dialog.
 - **Do next (pick one):**
-  1. **P2-3:** Nav one-shot events via `Channel` (replace `save(onSuccess)` lambda)
-  2. **P2-5:** strings.xml extraction for hardcoded UI copy
-  3. Optional: `MainActivity` bare `CoroutineScope` -> `lifecycleScope`; DAO `@Singleton` annotations
-- **Resume prompt:** Read Wave 11 + open P2 rows in `IMPROVEMENTS.md`. Prefer nav `Channel` or strings.xml.
-
+  1. **W12-1:** make `ReminderSchedulerImpl.scheduleReminder` idempotent (cancel today's request codes first) and decide whether `MainActivity` should reshuffle alarms on every launch. Add a scheduler test seam if touching this.
+  2. **W12-2:** `runCatching` around `save()` persistence + `EditorEvent.Error`; test with a throwing fake repo.
+  3. **P2-5:** strings.xml extraction (Wave 12 already added the first `a11y_*` strings, follow that pattern).
+  4. Small: W12-5 receiver timeout, P2-6 `formatMinutes`, W12-6 `@param:ApplicationContext`.
+- **Resume prompt:** Read the Wave 12 session block above plus the "New in Wave 12" table in `IMPROVEMENTS.md`. Use `JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-17-aarch64-os_x.2/jdk-17.0.19+10/Contents/Home`.

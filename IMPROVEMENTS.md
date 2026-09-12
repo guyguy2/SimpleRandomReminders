@@ -19,7 +19,7 @@ Simple Random Reminders (internal codename: Yapp) is an Android app that deliver
 
 **`ReminderSchedulerImpl` lives in `domain/scheduler/`** but it depends on `android.app.AlarmManager`, `android.content.Context`, and `notification.ReminderAlarmReceiver`. The interface belongs in `domain`; the implementation should live in `data` or `notification` to keep `domain` platform-free.
 
-**`UserPreferencesDataStore` is a concrete class referenced directly by three ViewModels.** There is no interface, so it cannot be faked in tests. Extract an interface (`UserPreferencesRepository` or `PreferencesDataSource`).
+~~**`UserPreferencesDataStore` is a concrete class referenced directly by three ViewModels.**~~ **DONE Wave 7 (P2-2).** `PreferencesDataSource` interface + `FakePreferencesDataSource` in tests.
 
 **No convention plugins.** With a single module this is low priority, but the build file duplicates settings that would normally live in a shared plugin. Worth noting if the project ever grows.
 
@@ -33,28 +33,15 @@ Simple Random Reminders (internal codename: Yapp) is an Android app that deliver
 
 ### Issues
 
-**DAO singletons are missing `@Singleton`.** `provideReminderDao`, `provideActionItemDao`, and `provideQuoteDao` in `AppModule.kt` lack `@Singleton`. Because `YappDatabase` is `@Singleton`, Room returns the same DAO instance regardless, but the missing annotation is misleading and could cause subtle issues if the scope were ever changed:
-```kotlin
-// AppModule.kt:30-36 - add @Singleton to all three
-@Provides @Singleton
-fun provideReminderDao(db: YappDatabase): ReminderDao = db.reminderDao()
-```
+~~**DAO singletons are missing `@Singleton`.**~~ **DONE Wave 12 (P3-6, `ec3e6d2`).** All three DAO providers in `AppModule.kt` are `@Singleton`.
 
 **`NotificationActionReceiver` injects `ActionItemDao` directly.** This bypasses the repository layer and couples the receiver to the data layer. Inject `ReminderRepository` (or a dedicated use-case) instead so business logic and data access rules remain centralised.
 
-**`MainActivity` uses a bare `CoroutineScope(Dispatchers.IO)` for `verifyScheduling()`.** This scope is not tied to the Activity lifecycle, so it leaks if the Activity is destroyed before the coroutine completes. Use `lifecycleScope` instead:
-```kotlin
-// Before (MainActivity.kt:83-85)
-CoroutineScope(Dispatchers.IO).launch {
-    reminderScheduler.rescheduleAllReminders()
-}
-// After
-lifecycleScope.launch(Dispatchers.IO) {
-    reminderScheduler.rescheduleAllReminders()
-}
-```
+~~**`MainActivity` uses a bare `CoroutineScope(Dispatchers.IO)` for `verifyScheduling()`.**~~ **DONE Wave 12 (`04c5ecf`).** Now `lifecycleScope.launch(Dispatchers.IO)`.
 
-**`UserPreferencesDataStore` has no interface.** All four ViewModels that consume it cannot be unit-tested without a real Android `Context`. Extracting an interface and providing a fake implementation would unblock ViewModel tests.
+**`verifyScheduling()` re-randomizes today's alarms on every `MainActivity.onCreate`, including rotation.** (Found Wave 12.) `rescheduleAllReminders()` -> `scheduleReminder()` generates a fresh random set each call and only `setExact`s the times still in the future. It never cancels the previous set first, so indices whose new time is already past keep their *old* alarm while other indices are overwritten. After several app launches in a day a reminder can have more than `frequencyPerDay` pending alarms. Fix options: make `scheduleReminder` idempotent (call `cancelReminder` first), or persist today's generated schedule and only (re)schedule when it is missing. Product decision: should opening the app reshuffle today's times at all?
+
+~~**`UserPreferencesDataStore` has no interface.**~~ **DONE Wave 7 (P2-2).**
 
 ---
 
@@ -83,16 +70,9 @@ LaunchedEffect(dismissState.currentValue) {
 }
 ```
 
-**`save()` callback in `ReminderEditorViewModel` takes a lambda (`onSuccess: () -> Unit`).** Navigation side-effects should not be passed into a ViewModel as lambdas; this makes the ViewModel aware of presentation concerns and impossible to test in isolation. Use a `Channel<Unit>` or `SharedFlow` for one-shot navigation events:
-```kotlin
-// In ViewModel
-private val _navigationEvents = Channel<Unit>(Channel.BUFFERED)
-val navigationEvents = _navigationEvents.receiveAsFlow()
+~~**`save()` callback in `ReminderEditorViewModel` takes a lambda (`onSuccess: () -> Unit`).**~~ **DONE Wave 12 (P2-3, `2072cff`).** `save()` emits `EditorEvent.Saved` on a buffered `Channel` exposed as `events`; `ReminderEditorScreen` collects it in `LaunchedEffect(viewModel)` and pops back.
 
-// Replace onSuccess() with:
-_navigationEvents.send(Unit)
-```
-Then collect in the screen with `LaunchedEffect`.
+**`ReminderEditorViewModel.save()` has no failure path.** (Found Wave 12.) If `insertReminder`/`updateReminder` throws, the coroutine dies inside `viewModelScope`, `isSaving` stays `true` forever and no event or error reaches the screen. Wrap in `runCatching` and emit an `EditorEvent.Error` (see how `SettingsViewModel` does it).
 
 **`ReminderEditorViewModel.save()` calls `reminderScheduler.scheduleReminder(reminder)` unconditionally after the conditional `cancelReminder` + `scheduleReminder` block.** `ReminderEditorViewModel.kt:201-210`:
 ```kotlin
@@ -112,7 +92,9 @@ When editing an active reminder, `scheduleReminder` is called twice (once at lin
 
 **`SettingsScreen` accesses `ReminderRepository` directly through a TODO comment.** `SettingsScreen.kt:59`: the PDF export launcher is a no-op stub. The `SettingsViewModel` should own backup/export and inject the repository. The screen's current comment "injected via ViewModel would be cleaner, but works for now" acknowledges this - it should be fixed.
 
-**`searchExpanded` UI state is held in the composable (`HomeScreen.kt:67`, `QuotesScreen.kt:50`).** This state is lost on configuration change. Move it to the ViewModel's `UiState` if preserving it across rotations matters.
+~~**`searchExpanded` UI state is held in the composable (`HomeScreen.kt:67`, `QuotesScreen.kt:50`).**~~ **DONE Wave 12 (P2-4, `9d092d6`)** via `rememberSaveable` (survives rotation and process death; kept out of the ViewModel because it is pure view chrome).
+
+**Collapsing the search bar does not clear the query.** (Found Wave 12.) In both `HomeScreen` and `QuotesScreen`, toggling search off hides the `SearchBar` while `uiState.searchQuery` keeps filtering the list with no visible indicator. Either clear the query on collapse or keep the bar visible while a query is non-blank. Product decision.
 
 **`QuotesScreen` inlines the category chip list directly in the composable.** This is a small duplication with the category-chip pattern in `SortChipRow`. No blocking issue, but a shared `ChipRow` composable would reduce duplication.
 
@@ -164,7 +146,7 @@ This eliminates the N+1 and the `getByReminderIdOnce` DAO method becomes unused.
 
 **Bare `CoroutineScope(Dispatchers.IO)` in three BroadcastReceivers.** `ReminderAlarmReceiver.kt:23`, `BootReceiver.kt:21`, and `NotificationActionReceiver.kt` each create an unstructured coroutine scope. If the process is killed while the coroutine is running, `pendingResult.finish()` may never be called and Android will ANR the broadcast receiver. Using `goAsync()` with a `ProcessLifecycleOwner`-scoped coroutine, or WorkManager for boot tasks, would be more robust. At minimum the scope should be a module-level `CoroutineScope(SupervisorJob() + Dispatchers.IO)` that is cancelled at an appropriate lifecycle point.
 
-**`ReminderAlarmReceiver` reads the repository on `Dispatchers.IO` without a timeout.** If the database is locked or corrupted the receiver will hang indefinitely. Add a timeout:
+**`ReminderAlarmReceiver` reads the repository on `Dispatchers.IO` without a timeout.** (Still open after Wave 12; `withTimeoutOrNull(10_000)` around the read is the minimal fix.) If the database is locked or corrupted the receiver will hang indefinitely. Add a timeout:
 ```kotlin
 withTimeout(10_000) {
     val reminder = reminderRepository.getReminderById(reminderId)
@@ -211,14 +193,14 @@ sealed class ReminderError {
 
 **Zero meaningful test coverage.** Key business logic that should be covered:
 
-- `RandomTimeGenerator.generate()` - pure function, easily testable. Verify count, spacing, window boundaries, and edge cases (window smaller than count * minSpacing).
+- ~~`RandomTimeGenerator.generate()`~~ **DONE Wave 12 (`6db3331`)** - `RandomTimeGeneratorTest` (8 tests): count, window bounds, sorting, spacing, determinism, small-window fallback.
 - `ReminderSchedulerImpl.generateRequestCode()` - verify no collisions for reasonable reminder ID + dayOfYear + index combinations.
-- `HomeViewModel` - verify sort modes, search filtering, and toggle/delete side effects using fakes.
-- `ReminderEditorViewModel` - verify save validation, the double-schedule bug (once fixed), and loading defaults.
+- ~~`HomeViewModel`~~ **DONE Wave 5** (`HomeViewModelTest`, 8).
+- ~~`ReminderEditorViewModel`~~ **DONE Wave 7** (`ReminderEditorViewModelTest`, 11; Wave 12 asserts on the `events` channel).
 - `EntityMappers` - round-trip tests for `toDomain` / `toEntity`.
 - `JsonBackupManager` - serialization round-trip test.
 
-**No testing dependencies for ViewModel unit tests.** `libs.versions.toml` has no entries for `kotlinx-coroutines-test`, `turbine`, `mockk`, or `robolectric`. These should be added:
+~~**No testing dependencies for ViewModel unit tests.**~~ **DONE Wave 5** (`kotlinx-coroutines-test`, `turbine`). Original note kept for reference:
 ```toml
 [versions]
 coroutinesTest = "1.10.2"
@@ -309,7 +291,7 @@ release {
 
 ### Issues
 
-**`ReminderCard` switch has no accessibility label for its state.** `ReminderCard.kt:76-79`. The `Switch` has no `contentDescription`, so TalkBack will announce "Switch, on" or "Switch, off" without context about which reminder is being toggled. Add a semantic description:
+~~**`ReminderCard` switch has no accessibility label for its state.**~~ **DONE Wave 12 (P2-11, `5d0ead9`)** - `a11y_enable_reminder` / `a11y_disable_reminder` strings with the reminder message. Original note: `ReminderCard.kt:76-79`. The `Switch` has no `contentDescription`, so TalkBack will announce "Switch, on" or "Switch, off" without context about which reminder is being toggled. Add a semantic description:
 ```kotlin
 Switch(
     checked = reminder.isActive,
@@ -320,7 +302,7 @@ Switch(
 )
 ```
 
-**`ColorPickerRow` color swatches have no accessible label.** `ColorPickerRow.kt:44-66`. Clicking a color dot has no `contentDescription` describing the color. TalkBack users cannot identify which color they are selecting. Add `contentDescription = reminderColor.label` to the `Box`.
+~~**`ColorPickerRow` color swatches have no accessible label.**~~ **DONE Wave 12 (P2-12, `5d0ead9`)** - `Modifier.selectable(role = RadioButton)` + `contentDescription = reminderColor.label`. Original note: `ColorPickerRow.kt:44-66`. Clicking a color dot has no `contentDescription` describing the color. TalkBack users cannot identify which color they are selecting. Add `contentDescription = reminderColor.label` to the `Box`.
 
 **`EmptyStateView` icon has `contentDescription = null`.** `EmptyStateView.kt:30`. Since this is decorative this is acceptable, but the text below it ("No reminders yet") is not semantically connected. This is low priority.
 
@@ -360,7 +342,7 @@ private val quotes = selectedCategory.combine(searchQuery) { category, query ->
 }.flatMapLatest { it }
 ```
 
-**`getParcelableExtra` with explicit type cast in `ReminderEditorScreen.kt:77`** uses the deprecated API:
+~~**`getParcelableExtra` with explicit type cast in `ReminderEditorScreen.kt:77`**~~ **DONE Wave 12 (P2-9, `37bc21d`)** via `IntentCompat.getParcelableExtra(...)`. Original note - uses the deprecated API:
 ```kotlin
 result.data?.getParcelableExtra<android.net.Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
 ```
@@ -369,7 +351,11 @@ Use the API-33+ overload with a type parameter or the compat wrapper:
 result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
 ```
 
-**`DarkModePreference` is defined in `ui/theme/Theme.kt`** but is referenced by `UserPreferencesDataStore` (data layer) and `SettingsViewModel` (presentation layer). A domain-level enum would remove the data layer's dependency on the UI package.
+~~**`DarkModePreference` is defined in `ui/theme/Theme.kt`**~~ **DONE Wave 12 (P2-8, `9ff7249`)** - now `domain/model/DarkModePreference.kt`.
+
+**`RandomTimeGenerator` fallback can emit duplicate minutes.** (Found Wave 12.) When the window is too small to space `count` values, the evenly-spread fill-in values are appended without checking against the random picks already in the list, so two alarms can land on the same minute (same notification id, so the user sees one notification but two `PendingIntent`s are registered). Low impact; dedupe or shift colliding fill-ins by one minute.
+
+**Pre-existing compiler warning** `UserPreferencesDataStore.kt:30` - "This annotation is currently applied to the value parameter only, but in the future it will also be applied to field" for `@ApplicationContext private val context`. Harmless today; Kotlin 2.x will change the default annotation target. Use `@param:ApplicationContext` to silence.
 
 ---
 
@@ -389,7 +375,7 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 |---|-------|----------|--------|
 | P1-1 | N+1 query in `getAllReminders` / `searchReminders` - use `@Relation` + `@Transaction` | `ReminderRepositoryImpl.kt:19-33` | M |
 | P1-2 | ~~`ReminderWidget` creates a new Room DB connection on every update~~ **DONE Wave 5 (tap) + Wave 10 (EntryPointAccessors residual)** | `ReminderWidget.kt` / `WidgetEntryPoint.kt` | M |
-| P1-3 | No tests - add `kotlinx-coroutines-test`, `turbine`, and at minimum test `RandomTimeGenerator` and `HomeViewModel` | project-wide | L |
+| P1-3 | ~~No tests~~ **DONE Wave 5/7/8b/12** - 44 unit tests: Home (8), Editor (11), Settings (9), Quotes (7), RandomTimeGenerator (8), placeholder (1) | project-wide | L |
 | P1-4 | ~~Bare `CoroutineScope` in `BroadcastReceiver`s - replace with structured scopes~~ **DONE Wave 8** | `ReminderAlarmReceiver.kt`, `BootReceiver.kt`, `NotificationActionReceiver.kt` | S |
 | P1-5 | ~~`backup_rules.xml` / `data_extraction_rules.xml` unconfigured~~ **DONE Wave 9** | `app/src/main/res/xml/` | S |
 | P1-6 | `SettingsScreen` PDF/JSON export stubs are broken / non-functional | `SettingsScreen.kt:53-91` | M |
@@ -400,17 +386,17 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 | # | Issue | Location | Effort |
 |---|-------|----------|--------|
 | P2-1 | ~~`ReminderColor` imports Compose types into domain layer~~ **DONE Wave 11** - UI ext `ReminderColor.color` in `ui/theme/ReminderColorExt.kt` | `domain/model/ReminderColor.kt` | S |
-| P2-2 | `UserPreferencesDataStore` has no interface - blocks ViewModel unit testing | `data/preferences/UserPreferencesDataStore.kt` | S |
-| P2-3 | Navigation side-effect via lambda in `save(onSuccess)` - use `Channel`/`SharedFlow` | `ReminderEditorViewModel.kt:157` | S |
-| P2-4 | `searchExpanded` lost on config change - move to ViewModel UiState | `HomeScreen.kt:67`, `QuotesScreen.kt:50` | S |
+| P2-2 | ~~`UserPreferencesDataStore` has no interface~~ **DONE Wave 7** (`PreferencesDataSource`) | `data/preferences/UserPreferencesDataStore.kt` | S |
+| P2-3 | ~~Navigation side-effect via lambda in `save(onSuccess)`~~ **DONE Wave 12** (`2072cff`, `EditorEvent.Saved` channel) | `ReminderEditorViewModel.kt` | S |
+| P2-4 | ~~`searchExpanded` lost on config change~~ **DONE Wave 12** (`9d092d6`, `rememberSaveable`) | `HomeScreen.kt`, `QuotesScreen.kt` | S |
 | P2-5 | Hardcoded English strings in composables - extract to `strings.xml` | project-wide UI | M |
 | P2-6 | `formatMinutes` duplication - extract to shared utility | `TimeWindowPicker.kt:135`, `PdfExporter.kt:99` | S |
 | P2-7 | `activeDays` CSV parsing duplicated in 3 places - add Room TypeConverter | `EntityMappers.kt:17`, `ReminderEditorViewModel.kt:78`, `UserPreferencesDataStore.kt:47` | S |
-| P2-8 | `DarkModePreference` in UI package referenced by data layer - move to domain | `ui/theme/Theme.kt:56` | S |
-| P2-9 | `getParcelableExtra` deprecated API - use type-safe overload | `ReminderEditorScreen.kt:77` | S |
+| P2-8 | ~~`DarkModePreference` in UI package referenced by data layer~~ **DONE Wave 12** (`9ff7249`) | `domain/model/DarkModePreference.kt` | S |
+| P2-9 | ~~`getParcelableExtra` deprecated API~~ **DONE Wave 12** (`37bc21d`, `IntentCompat`) | `ReminderEditorScreen.kt` | S |
 | P2-10 | `requestExactAlarmPermissionIfNeeded` skips rationale dialog - add explanation before redirecting to settings | `MainActivity.kt:73-78` | S |
-| P2-11 | `ReminderCard` switch missing accessibility description | `ReminderCard.kt:76-79` | S |
-| P2-12 | `ColorPickerRow` swatches missing `contentDescription` | `ColorPickerRow.kt:44-66` | S |
+| P2-11 | ~~`ReminderCard` switch missing accessibility description~~ **DONE Wave 12** (`5d0ead9`) | `ReminderCard.kt` | S |
+| P2-12 | ~~`ColorPickerRow` swatches missing `contentDescription`~~ **DONE Wave 12** (`5d0ead9`) | `ColorPickerRow.kt` | S |
 
 ### P3 - Low Priority / Nice to Have
 
@@ -421,6 +407,17 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 | P3-3 | `material-icons-extended` dependency adds ~3 MB to APK - use only needed icons | `app/build.gradle.kts:59` | S |
 | P3-4 | `ReminderEditorViewModel` holds `existingReminder` outside StateFlow | `ReminderEditorViewModel.kt:47` | S |
 | P3-5 | Large-screen / two-pane layout for tablet support | `HomeScreen.kt` | L |
-| P3-6 | `DAO @Singleton` annotation missing on provider methods | `AppModule.kt:30-36` | S |
+| P3-6 | ~~`DAO @Singleton` annotation missing on provider methods~~ **DONE Wave 12** (`ec3e6d2`) | `AppModule.kt` | S |
 | P3-7 | Magic number defaults (540, 1260) duplicated in 4 places | multiple files | S |
 | P3-8 | `updateReminder` delete-all-then-insert loses action item completion history | `ReminderRepositoryImpl.kt:56-62` | M |
+
+### New in Wave 12 (found, not fixed)
+
+| # | Issue | Location | Effort |
+|---|-------|----------|--------|
+| W12-1 | `rescheduleAllReminders()` on every `onCreate` reshuffles today's alarms and can leave more than `frequencyPerDay` alarms pending (old alarms at past-time indices are never cancelled) | `MainActivity.verifyScheduling`, `ReminderSchedulerImpl.scheduleReminder` | M |
+| W12-2 | `ReminderEditorViewModel.save()` has no failure path; `isSaving` sticks at `true` if the repository throws | `ReminderEditorViewModel.kt` | S |
+| W12-3 | Collapsing the search bar keeps the query filtering the list with no indicator | `HomeScreen.kt`, `QuotesScreen.kt` | S |
+| W12-4 | `RandomTimeGenerator` small-window fallback can emit duplicate minutes | `RandomTimeGenerator.kt` | S |
+| W12-5 | `ReminderAlarmReceiver` DB read has no timeout (`withTimeoutOrNull(10_000)`) | `ReminderAlarmReceiver.kt` | S |
+| W12-6 | Compiler warning: annotation target on `@ApplicationContext private val context` | `UserPreferencesDataStore.kt:30` | S |
