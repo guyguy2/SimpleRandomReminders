@@ -10,6 +10,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 
 private val LightColorScheme = lightColorScheme(
     primary = Teal40,
@@ -52,10 +53,6 @@ private val DarkColorScheme = darkColorScheme(
     outline = Neutral60,
     outlineVariant = Neutral40,
 )
-
-enum class DarkModePreference {
-    SYSTEM, LIGHT, DARK
-}
 
 @Composable
 fun SimpleRandomRemindersTheme(

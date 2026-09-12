@@ -1,6 +1,6 @@
 package com.happypuppy.simplerandomreminders.data.preferences
 
-import com.happypuppy.simplerandomreminders.ui.theme.DarkModePreference
+import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 import kotlinx.coroutines.flow.Flow
 
 /**

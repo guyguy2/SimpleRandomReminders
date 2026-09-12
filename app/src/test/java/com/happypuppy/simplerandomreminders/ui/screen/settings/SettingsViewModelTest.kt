@@ -2,12 +2,12 @@ package com.happypuppy.simplerandomreminders.ui.screen.settings
 
 import app.cash.turbine.test
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
+import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import com.happypuppy.simplerandomreminders.fake.FakePreferencesDataSource
 import com.happypuppy.simplerandomreminders.fake.FakeReminderBackupExporter
 import com.happypuppy.simplerandomreminders.fake.FakeReminderRepository
-import com.happypuppy.simplerandomreminders.ui.theme.DarkModePreference
 import com.happypuppy.simplerandomreminders.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first

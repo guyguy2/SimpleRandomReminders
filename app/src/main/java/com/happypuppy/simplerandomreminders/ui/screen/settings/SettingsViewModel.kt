@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
-import com.happypuppy.simplerandomreminders.ui.theme.DarkModePreference
+import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 import com.happypuppy.simplerandomreminders.util.ReminderBackupExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers

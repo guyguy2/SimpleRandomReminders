@@ -31,8 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
-import com.happypuppy.simplerandomreminders.ui.theme.DarkModePreference
 
 @Composable
 fun SettingsScreen(

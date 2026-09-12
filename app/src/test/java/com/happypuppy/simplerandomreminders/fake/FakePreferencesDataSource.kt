@@ -2,7 +2,7 @@ package com.happypuppy.simplerandomreminders.fake
 
 import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
-import com.happypuppy.simplerandomreminders.ui.theme.DarkModePreference
+import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
