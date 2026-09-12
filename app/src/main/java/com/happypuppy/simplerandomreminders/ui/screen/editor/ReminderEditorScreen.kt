@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
@@ -81,9 +82,13 @@ fun ReminderEditorScreen(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
-            val uri = result.data?.getParcelableExtra<android.net.Uri>(
-                RingtoneManager.EXTRA_RINGTONE_PICKED_URI
-            )
+            val uri = result.data?.let { data ->
+                IntentCompat.getParcelableExtra(
+                    data,
+                    RingtoneManager.EXTRA_RINGTONE_PICKED_URI,
+                    android.net.Uri::class.java,
+                )
+            }
             viewModel.onSoundUriChanged(uri?.toString())
         }
     }
