@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
 import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
@@ -21,7 +22,6 @@ import com.happypuppy.simplerandomreminders.notification.ReminderNotificationMan
 import com.happypuppy.simplerandomreminders.ui.navigation.YappNavGraph
 import com.happypuppy.simplerandomreminders.ui.theme.SimpleRandomRemindersTheme
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun verifyScheduling() {
-        CoroutineScope(Dispatchers.IO).launch {
+        lifecycleScope.launch(Dispatchers.IO) {
             reminderScheduler.rescheduleAllReminders()
         }
     }
