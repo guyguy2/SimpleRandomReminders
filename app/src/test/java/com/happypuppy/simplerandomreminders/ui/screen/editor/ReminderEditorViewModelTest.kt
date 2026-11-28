@@ -3,10 +3,15 @@ package com.happypuppy.simplerandomreminders.ui.screen.editor
 import app.cash.turbine.test
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
+import com.happypuppy.simplerandomreminders.domain.model.Quote
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
+import com.happypuppy.simplerandomreminders.domain.quotes.QuoteMessageResolver
+import com.happypuppy.simplerandomreminders.fake.FakeBundledQuotesLoader
 import com.happypuppy.simplerandomreminders.fake.FakeNotificationPreviewer
 import com.happypuppy.simplerandomreminders.fake.FakePreferencesDataSource
+import com.happypuppy.simplerandomreminders.fake.FakeQuoteRepository
 import com.happypuppy.simplerandomreminders.fake.FakeReminderRepository
 import com.happypuppy.simplerandomreminders.fake.FakeReminderScheduler
 import com.happypuppy.simplerandomreminders.util.MainDispatcherRule
@@ -30,6 +35,12 @@ class ReminderEditorViewModelTest {
     private val repo = FakeReminderRepository()
     private val scheduler = FakeReminderScheduler()
     private val previewer = FakeNotificationPreviewer()
+    private val quoteRepo = FakeQuoteRepository()
+    private val quotesLoader = FakeBundledQuotesLoader(
+        listOf(
+            Quote(id = 1, text = "Keep going.", author = "Sam", category = QuotePoolCategory.MOTIVATION),
+        ),
+    )
 
     private fun viewModel(
         prefs: FakePreferencesDataSource = FakePreferencesDataSource(),
@@ -38,6 +49,7 @@ class ReminderEditorViewModelTest {
         reminderScheduler = scheduler,
         preferencesDataStore = prefs,
         notificationManager = previewer,
+        quoteMessageResolver = QuoteMessageResolver(quoteRepo, prefs, quotesLoader),
     )
 
     // --- load defaults / load existing ---
@@ -315,6 +327,56 @@ class ReminderEditorViewModelTest {
         assertEquals(
             FakeNotificationPreviewer.PreviewCall("preview me", "content://sound"),
             previewer.previews.single(),
+        )
+    }
+
+    @Test
+    fun `loadReminder with presetId populates preset configuration`() = runTest {
+        val vm = viewModel()
+
+        vm.loadReminder(reminderId = -1L, presetId = "quote_of_the_day")
+
+        val state = vm.uiState.value
+        assertEquals("Quote of the Day", state.message)
+        assertEquals(ReminderColor.PURPLE, state.color)
+        assertEquals(1, state.frequencyPerDay)
+        assertEquals(QuotePoolCategory.ALL, state.quoteCategory)
+        assertTrue(state.isRotatingQuote)
+        assertFalse(state.isEditing)
+        assertTrue(state.isLoaded)
+    }
+
+    @Test
+    fun `switching to rotating quote auto-fills title and persists quoteCategory`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.onQuoteCategoryChanged(QuotePoolCategory.MOTIVATION)
+
+        assertEquals("Motivation Quotes", vm.uiState.value.message)
+        assertEquals(QuotePoolCategory.MOTIVATION, vm.uiState.value.quoteCategory)
+
+        vm.events.test {
+            vm.save()
+            assertEquals(EditorEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val saved = repo.currentReminders().single()
+        assertEquals(QuotePoolCategory.MOTIVATION, saved.quoteCategory)
+        assertTrue(saved.isRotatingQuote)
+    }
+
+    @Test
+    fun `previewNotification resolves a live rotating quote when quoteCategory is set`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L, presetId = "daily_inspiration")
+
+        vm.previewNotification()
+
+        assertEquals(1, previewer.previews.size)
+        assertEquals(
+            "\u201CKeep going.\u201D \u2014 Sam",
+            previewer.previews.single().message,
         )
     }
 }

@@ -20,6 +20,7 @@ data class ReminderBackup(
     val activeDays: List<Int>,
     val notificationSoundUri: String? = null,
     val actionItems: List<ActionItemBackup> = emptyList(),
+    val quoteCategory: String? = null,
 )
 
 @Serializable
@@ -56,6 +57,7 @@ object JsonBackupManager {
                 activeDays = reminder.activeDays.map { it.value }.sorted(),
                 notificationSoundUri = reminder.notificationSoundUri,
                 actionItems = reminder.actionItems.map { ActionItemBackup(question = it.question) },
+                quoteCategory = reminder.quoteCategory,
             )
         }
         val data = BackupData(reminders = backupReminders)
@@ -88,6 +90,7 @@ object JsonBackupManager {
                 activeDays = backup.activeDays.map { DayOfWeek.of(it) }.toSet(),
                 notificationSoundUri = backup.notificationSoundUri,
                 actionItems = backup.actionItems.map { ActionItem(question = it.question) },
+                quoteCategory = backup.quoteCategory,
                 createdAt = now,
                 updatedAt = now,
             )

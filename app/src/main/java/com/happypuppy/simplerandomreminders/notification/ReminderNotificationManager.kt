@@ -32,7 +32,10 @@ class ReminderNotificationManager @Inject constructor(
         notificationManager.createNotificationChannel(channel)
     }
 
-    fun showNotification(reminder: Reminder) {
+    fun showNotification(
+        reminder: Reminder,
+        resolvedMessage: String? = null,
+    ) {
         val tapIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -43,11 +46,18 @@ class ReminderNotificationManager @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val displayTitle = if (reminder.isRotatingQuote && reminder.message.isNotBlank()) {
+            reminder.message
+        } else {
+            context.getString(R.string.app_name)
+        }
+        val displayBody = resolvedMessage?.takeIf { it.isNotBlank() } ?: reminder.message
+
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(reminder.message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.message))
+            .setContentTitle(displayTitle)
+            .setContentText(displayBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(displayBody))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(tapPendingIntent)

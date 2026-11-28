@@ -25,6 +25,7 @@ fun YappNavGraph(
             HomeScreen(
                 onCreateReminder = { navController.navigate(YappRoute.Editor()) },
                 onEditReminder = { id -> navController.navigate(YappRoute.Editor(reminderId = id)) },
+                onCustomizePreset = { presetId -> navController.navigate(YappRoute.Editor(presetId = presetId)) },
                 onNavigateToSettings = { navController.navigate(YappRoute.Settings) },
                 onNavigateToQuotes = { navController.navigate(YappRoute.Quotes) },
             )
@@ -34,6 +35,7 @@ fun YappNavGraph(
             ReminderEditorScreen(
                 reminderId = route.reminderId,
                 initialMessage = route.initialMessage,
+                presetId = route.presetId,
                 onNavigateBack = { navController.popBackStack() },
             )
         }

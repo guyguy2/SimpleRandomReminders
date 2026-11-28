@@ -1,13 +1,17 @@
 package com.happypuppy.simplerandomreminders.ui.screen.home
 
 import app.cash.turbine.test
+import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
+import com.happypuppy.simplerandomreminders.domain.model.ReminderPresets
 import com.happypuppy.simplerandomreminders.domain.model.SortMode
+import com.happypuppy.simplerandomreminders.fake.FakePreferencesDataSource
 import com.happypuppy.simplerandomreminders.fake.FakeReminderRepository
 import com.happypuppy.simplerandomreminders.fake.FakeReminderScheduler
 import com.happypuppy.simplerandomreminders.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +27,12 @@ class HomeViewModelTest {
 
     private val repo = FakeReminderRepository()
     private val scheduler = FakeReminderScheduler()
+
+    private fun viewModel(
+        prefs: FakePreferencesDataSource = FakePreferencesDataSource(
+            UserPreferences(startersSeeded = true),
+        ),
+    ) = HomeViewModel(repo, scheduler, prefs)
 
     private fun reminder(
         id: Long,
@@ -49,7 +59,7 @@ class HomeViewModelTest {
             )
         )
 
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
 
         vm.uiState.test {
             // With UnconfinedTestDispatcher + a pre-seeded repo, stateIn lands on the
@@ -73,7 +83,7 @@ class HomeViewModelTest {
             )
         )
 
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
         vm.onSortModeChanged(SortMode.ALPHABETICAL)
 
         vm.uiState.test {
@@ -94,7 +104,7 @@ class HomeViewModelTest {
             )
         )
 
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
         vm.onSearchQueryChanged("mom")
 
         vm.uiState.test {
@@ -109,7 +119,7 @@ class HomeViewModelTest {
     fun `onToggleReminder flips active flag and cancels alarm when toggled off`() = runTest {
         val r = reminder(id = 7, isActive = true)
         repo.seed(listOf(r))
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
 
         vm.onToggleReminder(r)
 
@@ -123,7 +133,7 @@ class HomeViewModelTest {
     fun `onToggleReminder schedules alarm when toggled on from inactive`() = runTest {
         val r = reminder(id = 8, isActive = false)
         repo.seed(listOf(r))
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
 
         vm.onToggleReminder(r)
 
@@ -138,7 +148,7 @@ class HomeViewModelTest {
     fun `onDeleteReminder cancels alarm and removes from repository`() = runTest {
         val r = reminder(id = 9)
         repo.seed(listOf(r))
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
 
         vm.onDeleteReminder(r)
 
@@ -150,7 +160,7 @@ class HomeViewModelTest {
     fun `onUndoDeleteReminder re-inserts with fresh id and reschedules when active`() = runTest {
         val original = reminder(id = 42, message = "yoga", isActive = true)
         // Simulate the delete-then-undo flow: nothing in the repo, we hand the cached snapshot back.
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
 
         vm.onUndoDeleteReminder(original)
 
@@ -166,7 +176,7 @@ class HomeViewModelTest {
     @Test
     fun `onUndoDeleteReminder does not reschedule when reminder was inactive`() = runTest {
         val original = reminder(id = 50, isActive = false)
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
 
         vm.onUndoDeleteReminder(original)
 
@@ -176,10 +186,54 @@ class HomeViewModelTest {
 
     @Test
     fun `onExactAlarmPermissionGranted ensures reminders are scheduled`() = runTest {
-        val vm = HomeViewModel(repo, scheduler)
+        val vm = viewModel()
 
         vm.onExactAlarmPermissionGranted()
 
         assertEquals(1, scheduler.ensureScheduledCount)
+    }
+
+    @Test
+    fun `first launch seeds paused starter reminders without scheduling alarms`() = runTest {
+        val prefs = FakePreferencesDataSource(UserPreferences(startersSeeded = false))
+
+        viewModel(prefs)
+
+        assertEquals(ReminderPresets.starters.size, repo.currentReminders().size)
+        assertTrue(repo.currentReminders().none { it.isActive })
+        assertTrue(repo.currentReminders().any { it.isRotatingQuote })
+        assertTrue(scheduler.scheduled.isEmpty())
+        assertTrue(prefs.preferences.first().startersSeeded)
+    }
+
+    @Test
+    fun `does not seed starters when user already has reminders`() = runTest {
+        val prefs = FakePreferencesDataSource(UserPreferences(startersSeeded = false))
+        repo.seed(listOf(reminder(id = 1, message = "existing")))
+
+        viewModel(prefs)
+
+        assertEquals(1, repo.currentReminders().size)
+        assertEquals("existing", repo.currentReminders().single().message)
+        assertTrue(prefs.preferences.first().startersSeeded)
+    }
+
+    @Test
+    fun `onAddPreset inserts active reminder, schedules alarm, and emits PresetAdded`() = runTest {
+        val vm = viewModel()
+        val preset = ReminderPresets.all.first { it.id == "quote_of_the_day" }
+
+        vm.events.test {
+            vm.onAddPreset(preset)
+            assertEquals(HomeEvent.PresetAdded(preset.title), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val inserted = repo.currentReminders().single()
+        assertTrue(inserted.isActive)
+        assertTrue(inserted.isRotatingQuote)
+        assertEquals(preset.quoteCategory, inserted.quoteCategory)
+        assertEquals(1, scheduler.scheduled.size)
+        assertEquals(inserted.id, scheduler.scheduled.single().id)
     }
 }

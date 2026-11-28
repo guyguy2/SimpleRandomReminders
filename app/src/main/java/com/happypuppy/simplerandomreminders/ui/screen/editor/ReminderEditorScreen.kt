@@ -9,6 +9,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +59,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.ActionItemEditor
@@ -75,6 +79,7 @@ fun ReminderEditorScreen(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialMessage: String = "",
+    presetId: String = "",
     viewModel: ReminderEditorViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -82,8 +87,8 @@ fun ReminderEditorScreen(
     val resources = LocalResources.current
     val haptic = LocalHapticFeedback.current
 
-    LaunchedEffect(reminderId) {
-        viewModel.loadReminder(reminderId, initialMessage)
+    LaunchedEffect(reminderId, presetId) {
+        viewModel.loadReminder(reminderId, initialMessage, presetId)
     }
 
     LaunchedEffect(uiState.validationError) {
@@ -133,6 +138,7 @@ fun ReminderEditorScreen(
         onNavigateBack = onNavigateBack,
         onSave = viewModel::save,
         onMessageChanged = viewModel::onMessageChanged,
+        onQuoteCategoryChanged = viewModel::onQuoteCategoryChanged,
         onColorChanged = viewModel::onColorChanged,
         onFrequencyChanged = viewModel::onFrequencyChanged,
         onStartTimeChanged = viewModel::onStartTimeChanged,
@@ -158,6 +164,7 @@ fun ReminderEditorScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReminderEditorContent(
     uiState: EditorUiState,
@@ -165,6 +172,7 @@ internal fun ReminderEditorContent(
     onNavigateBack: () -> Unit,
     onSave: () -> Unit,
     onMessageChanged: (String) -> Unit,
+    onQuoteCategoryChanged: (String?) -> Unit,
     onColorChanged: (ReminderColor) -> Unit,
     onFrequencyChanged: (Int) -> Unit,
     onStartTimeChanged: (Int) -> Unit,
@@ -222,20 +230,103 @@ internal fun ReminderEditorContent(
             ) {
                 Spacer(modifier = Modifier.height(AppSpacing.xs))
 
+                // Reminder type selector (Custom message vs Rotating quote)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    border = cardBorder,
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(AppSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.editor_type_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                        ) {
+                            FilterChip(
+                                selected = !uiState.isRotatingQuote,
+                                onClick = { onQuoteCategoryChanged(null) },
+                                label = { Text(stringResource(R.string.editor_type_custom)) },
+                            )
+                            FilterChip(
+                                selected = uiState.isRotatingQuote,
+                                onClick = {
+                                    onQuoteCategoryChanged(uiState.quoteCategory ?: QuotePoolCategory.ALL)
+                                },
+                                label = { Text(stringResource(R.string.editor_type_rotating_quote)) },
+                            )
+                        }
+                        if (uiState.isRotatingQuote) {
+                            Text(
+                                text = stringResource(R.string.editor_quote_category_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(top = AppSpacing.xs),
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                            ) {
+                                QuotePoolCategory.entries.forEach { category ->
+                                    val labelRes = when (category) {
+                                        QuotePoolCategory.MOTIVATION -> R.string.editor_quote_category_motivation
+                                        QuotePoolCategory.MINDFULNESS -> R.string.editor_quote_category_mindfulness
+                                        QuotePoolCategory.HEALTH -> R.string.editor_quote_category_health
+                                        QuotePoolCategory.GRATITUDE -> R.string.editor_quote_category_gratitude
+                                        else -> R.string.editor_quote_category_all
+                                    }
+                                    FilterChip(
+                                        selected = uiState.quoteCategory == category,
+                                        onClick = { onQuoteCategoryChanged(category) },
+                                        label = { Text(stringResource(labelRes)) },
+                                    )
+                                }
+                            }
+                            Text(
+                                text = stringResource(R.string.editor_rotating_quote_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
                 val isMessageError = uiState.validationError == EditorValidationError.EMPTY_MESSAGE
                 OutlinedTextField(
                     value = uiState.message,
                     onValueChange = onMessageChanged,
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.editor_message_label)) },
-                    placeholder = { Text(stringResource(R.string.editor_message_placeholder)) },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (uiState.isRotatingQuote) R.string.editor_title_label else R.string.editor_message_label,
+                            ),
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            stringResource(
+                                if (uiState.isRotatingQuote) R.string.editor_title_placeholder else R.string.editor_message_placeholder,
+                            ),
+                        )
+                    },
                     supportingText = if (isMessageError) {
                         { Text(stringResource(R.string.editor_error_empty_message)) }
                     } else {
                         null
                     },
-                    minLines = 3,
-                    maxLines = 5,
+                    minLines = if (uiState.isRotatingQuote) 1 else 3,
+                    maxLines = if (uiState.isRotatingQuote) 2 else 5,
                     isError = isMessageError,
                 )
 
@@ -364,6 +455,7 @@ private fun ReminderEditorPreview() {
             onNavigateBack = {},
             onSave = {},
             onMessageChanged = {},
+            onQuoteCategoryChanged = {},
             onColorChanged = {},
             onFrequencyChanged = {},
             onStartTimeChanged = {},

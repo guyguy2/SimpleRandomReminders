@@ -37,4 +37,11 @@ class QuoteRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getQuoteCount(): Int = quoteDao.count()
+
+    override suspend fun getRandomQuote(category: String?): Quote? =
+        if (category.isNullOrBlank()) {
+            quoteDao.getRandom()?.toDomain()
+        } else {
+            quoteDao.getRandomByCategory(category)?.toDomain()
+        }
 }

@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
+import com.happypuppy.simplerandomreminders.domain.model.ReminderPresets
+import com.happypuppy.simplerandomreminders.domain.quotes.QuoteMessageResolver
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import com.happypuppy.simplerandomreminders.notification.NotificationPreviewer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,11 +39,15 @@ data class EditorUiState(
     val activeDays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),
     val notificationSoundUri: String? = null,
     val actionItems: List<ActionItem> = emptyList(),
+    val quoteCategory: String? = null,
     val isEditing: Boolean = false,
     val isSaving: Boolean = false,
     val isLoaded: Boolean = false,
     val validationError: EditorValidationError? = null,
-)
+) {
+    val isRotatingQuote: Boolean
+        get() = !quoteCategory.isNullOrBlank()
+}
 
 /** One-shot events the editor screen reacts to (navigation or save failure), delivered via [ReminderEditorViewModel.events]. */
 sealed interface EditorEvent {
@@ -57,6 +64,7 @@ class ReminderEditorViewModel @Inject constructor(
     private val reminderScheduler: ReminderScheduler,
     private val preferencesDataStore: PreferencesDataSource,
     private val notificationManager: NotificationPreviewer,
+    private val quoteMessageResolver: QuoteMessageResolver,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditorUiState())
@@ -67,7 +75,11 @@ class ReminderEditorViewModel @Inject constructor(
 
     private var existingReminder: Reminder? = null
 
-    fun loadReminder(reminderId: Long, initialMessage: String = "") {
+    fun loadReminder(
+        reminderId: Long,
+        initialMessage: String = "",
+        presetId: String = "",
+    ) {
         if (_uiState.value.isLoaded) return
         viewModelScope.launch {
             if (reminderId != -1L) {
@@ -83,7 +95,25 @@ class ReminderEditorViewModel @Inject constructor(
                         activeDays = reminder.activeDays,
                         notificationSoundUri = reminder.notificationSoundUri,
                         actionItems = reminder.actionItems,
+                        quoteCategory = reminder.quoteCategory,
                         isEditing = true,
+                        isLoaded = true,
+                    )
+                    return@launch
+                }
+            }
+            if (presetId.isNotBlank()) {
+                val preset = ReminderPresets.findById(presetId)
+                if (preset != null) {
+                    _uiState.value = EditorUiState(
+                        message = preset.message,
+                        color = preset.color,
+                        frequencyPerDay = preset.frequencyPerDay,
+                        timeWindowStartMinutes = preset.timeWindowStartMinutes,
+                        timeWindowEndMinutes = preset.timeWindowEndMinutes,
+                        activeDays = preset.activeDays,
+                        actionItems = preset.actionItemQuestion?.let { listOf(ActionItem(question = it)) }.orEmpty(),
+                        quoteCategory = preset.quoteCategory,
                         isLoaded = true,
                     )
                     return@launch
@@ -106,6 +136,21 @@ class ReminderEditorViewModel @Inject constructor(
 
     fun onMessageChanged(message: String) {
         _uiState.update { it.copy(message = message, validationError = null) }
+    }
+
+    fun onQuoteCategoryChanged(category: String?) {
+        _uiState.update { state ->
+            val updatedMessage = if (category != null && (state.message.isBlank() || state.message in DEFAULT_QUOTE_TITLES)) {
+                defaultTitleForQuoteCategory(category)
+            } else {
+                state.message
+            }
+            state.copy(
+                quoteCategory = category,
+                message = updatedMessage,
+                validationError = null,
+            )
+        }
     }
 
     fun onColorChanged(color: ReminderColor) {
@@ -141,7 +186,13 @@ class ReminderEditorViewModel @Inject constructor(
 
     fun previewNotification() {
         val state = _uiState.value
-        notificationManager.showPreviewNotification(state.message, state.notificationSoundUri)
+        viewModelScope.launch {
+            val previewText = quoteMessageResolver.resolveForQuoteCategory(
+                quoteCategory = state.quoteCategory,
+                fallbackMessage = state.message,
+            )
+            notificationManager.showPreviewNotification(previewText, state.notificationSoundUri)
+        }
     }
 
     fun onSoundUriChanged(uri: String?) {
@@ -203,6 +254,7 @@ class ReminderEditorViewModel @Inject constructor(
                         activeDays = state.activeDays,
                         notificationSoundUri = state.notificationSoundUri,
                         actionItems = actionItems,
+                        quoteCategory = state.quoteCategory,
                         updatedAt = now,
                     )
                 } else {
@@ -215,6 +267,7 @@ class ReminderEditorViewModel @Inject constructor(
                         activeDays = state.activeDays,
                         notificationSoundUri = state.notificationSoundUri,
                         actionItems = actionItems,
+                        quoteCategory = state.quoteCategory,
                         createdAt = now,
                         updatedAt = now,
                     )
@@ -241,6 +294,24 @@ class ReminderEditorViewModel @Inject constructor(
             } finally {
                 _uiState.update { it.copy(isSaving = false) }
             }
+        }
+    }
+
+    private companion object {
+        val DEFAULT_QUOTE_TITLES = setOf(
+            "Quote of the Day",
+            "Motivation Quotes",
+            "Mindfulness Quotes",
+            "Health Quotes",
+            "Gratitude Quotes",
+        )
+
+        fun defaultTitleForQuoteCategory(category: String): String = when (category) {
+            QuotePoolCategory.MOTIVATION -> "Motivation Quotes"
+            QuotePoolCategory.MINDFULNESS -> "Mindfulness Quotes"
+            QuotePoolCategory.HEALTH -> "Health Quotes"
+            QuotePoolCategory.GRATITUDE -> "Gratitude Quotes"
+            else -> "Quote of the Day"
         }
     }
 }

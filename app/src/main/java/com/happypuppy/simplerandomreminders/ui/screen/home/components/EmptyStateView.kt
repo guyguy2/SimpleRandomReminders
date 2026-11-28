@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +33,7 @@ import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 @Composable
 fun EmptyStateView(
     onCreateReminder: () -> Unit,
+    onOpenPresets: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -79,6 +82,18 @@ fun EmptyStateView(
             )
             Spacer(modifier = Modifier.width(AppSpacing.sm))
             Text(text = stringResource(R.string.home_empty_cta))
+        }
+        Spacer(modifier = Modifier.height(AppSpacing.sm))
+        OutlinedButton(
+            onClick = onOpenPresets,
+            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.AutoAwesome,
+                contentDescription = null,
+            )
+            Spacer(modifier = Modifier.width(AppSpacing.sm))
+            Text(text = stringResource(R.string.home_empty_presets_cta))
         }
     }
 }

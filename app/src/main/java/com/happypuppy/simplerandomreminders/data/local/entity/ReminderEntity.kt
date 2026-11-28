@@ -14,6 +14,7 @@ data class ReminderEntity(
     val timeWindowEndMinutes: Int,
     val activeDays: String, // comma-separated day numbers (1=MONDAY, 7=SUNDAY)
     val notificationSoundUri: String?,
+    val quoteCategory: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
 )

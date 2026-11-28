@@ -23,6 +23,7 @@ data class UserPreferences(
     val dynamicColor: Boolean = true,
     val darkMode: DarkModePreference = DarkModePreference.SYSTEM,
     val quotesSeeded: Boolean = false,
+    val startersSeeded: Boolean = false,
 )
 
 @Singleton
@@ -37,6 +38,7 @@ class UserPreferencesDataStore @Inject constructor(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val DARK_MODE = stringPreferencesKey("dark_mode")
         val QUOTES_SEEDED = booleanPreferencesKey("quotes_seeded")
+        val STARTERS_SEEDED = booleanPreferencesKey("starters_seeded")
     }
 
     override val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -50,6 +52,7 @@ class UserPreferencesDataStore @Inject constructor(
                 try { DarkModePreference.valueOf(it) } catch (_: Exception) { DarkModePreference.SYSTEM }
             } ?: DarkModePreference.SYSTEM,
             quotesSeeded = prefs[Keys.QUOTES_SEEDED] ?: false,
+            startersSeeded = prefs[Keys.STARTERS_SEEDED] ?: false,
         )
     }
 
@@ -79,5 +82,9 @@ class UserPreferencesDataStore @Inject constructor(
 
     override suspend fun setQuotesSeeded() {
         context.dataStore.edit { it[Keys.QUOTES_SEEDED] = true }
+    }
+
+    override suspend fun setStartersSeeded() {
+        context.dataStore.edit { it[Keys.STARTERS_SEEDED] = true }
     }
 }

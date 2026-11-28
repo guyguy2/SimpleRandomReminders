@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatQuote
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -85,6 +87,7 @@ import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import com.happypuppy.simplerandomreminders.domain.model.SortMode
 import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
 import com.happypuppy.simplerandomreminders.ui.screen.home.components.EmptyStateView
+import com.happypuppy.simplerandomreminders.ui.screen.home.components.PresetsBottomSheet
 import com.happypuppy.simplerandomreminders.ui.screen.home.components.ReminderCard
 import com.happypuppy.simplerandomreminders.ui.screen.home.components.SortChipRow
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
@@ -97,6 +100,7 @@ import kotlinx.coroutines.launch
 fun HomeScreen(
     onCreateReminder: () -> Unit,
     onEditReminder: (Long) -> Unit,
+    onCustomizePreset: (String) -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToQuotes: () -> Unit,
     modifier: Modifier = Modifier,
@@ -106,11 +110,27 @@ fun HomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val haptic = LocalHapticFeedback.current
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var showPresetsSheet by rememberSaveable { mutableStateOf(false) }
     var canScheduleExactAlarms by remember {
         mutableStateOf(
             context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: true,
         )
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is HomeEvent.PresetAdded -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    snackbarHostState.showSnackbar(
+                        resources.getString(R.string.home_preset_added, event.title),
+                    )
+                }
+            }
+        }
     }
 
     LifecycleResumeEffect(context) {
@@ -165,10 +185,25 @@ fun HomeScreen(
                 // Fallback safely on devices without the exact-alarm settings screen.
             }
         },
+        onOpenPresets = { showPresetsSheet = true },
         onNavigateToQuotes = onNavigateToQuotes,
         onNavigateToSettings = onNavigateToSettings,
         modifier = modifier,
     )
+
+    if (showPresetsSheet) {
+        PresetsBottomSheet(
+            onDismiss = { showPresetsSheet = false },
+            onAddPreset = { preset ->
+                viewModel.onAddPreset(preset)
+                showPresetsSheet = false
+            },
+            onCustomizePreset = { preset ->
+                showPresetsSheet = false
+                onCustomizePreset(preset.id)
+            },
+        )
+    }
 }
 
 @Composable
@@ -185,6 +220,7 @@ internal fun HomeScreenContent(
     onToggleReminder: (Reminder) -> Unit,
     onDeleteReminder: (Reminder) -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
+    onOpenPresets: () -> Unit,
     onNavigateToQuotes: () -> Unit,
     onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -202,6 +238,12 @@ internal fun HomeScreenContent(
                             contentDescription = stringResource(
                                 if (searchExpanded) R.string.cd_close_search else R.string.cd_search,
                             ),
+                        )
+                    }
+                    IconButton(onClick = onOpenPresets) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = stringResource(R.string.cd_presets),
                         )
                     }
                     IconButton(onClick = onNavigateToQuotes) {
@@ -254,6 +296,7 @@ internal fun HomeScreenContent(
                     }
                     EmptyStateView(
                         onCreateReminder = onCreateReminder,
+                        onOpenPresets = onOpenPresets,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -529,6 +572,7 @@ private fun HomeScreenPopulatedPreview() {
             onToggleReminder = {},
             onDeleteReminder = {},
             onRequestExactAlarmPermission = {},
+            onOpenPresets = {},
             onNavigateToQuotes = {},
             onNavigateToSettings = {},
         )
@@ -552,6 +596,7 @@ private fun HomeScreenEmptyPreview() {
             onToggleReminder = {},
             onDeleteReminder = {},
             onRequestExactAlarmPermission = {},
+            onOpenPresets = {},
             onNavigateToQuotes = {},
             onNavigateToSettings = {},
         )

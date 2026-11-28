@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
+import com.happypuppy.simplerandomreminders.domain.quotes.QuoteMessageResolver
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
     @Inject lateinit var reminderRepository: ReminderRepository
     @Inject lateinit var notificationManager: ReminderNotificationManager
     @Inject lateinit var reminderScheduler: ReminderScheduler
+    @Inject lateinit var quoteMessageResolver: QuoteMessageResolver
 
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
@@ -36,7 +38,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                             if (reminderId != -1L) {
                                 val reminder = reminderRepository.getReminderById(reminderId)
                                 if (reminder != null && reminder.isActive) {
-                                    notificationManager.showNotification(reminder)
+                                    val resolved = quoteMessageResolver.resolveNotificationMessage(reminder)
+                                    notificationManager.showNotification(reminder, resolved)
                                 }
                             }
                         }

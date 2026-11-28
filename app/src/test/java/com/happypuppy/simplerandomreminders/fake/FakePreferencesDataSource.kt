@@ -46,4 +46,8 @@ class FakePreferencesDataSource(
     override suspend fun setQuotesSeeded() {
         state.value = state.value.copy(quotesSeeded = true)
     }
+
+    override suspend fun setStartersSeeded() {
+        state.value = state.value.copy(startersSeeded = true)
+    }
 }

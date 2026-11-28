@@ -27,4 +27,10 @@ interface QuoteDao {
 
     @Query("SELECT COUNT(*) FROM quotes")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM quotes ORDER BY RANDOM() LIMIT 1")
+    suspend fun getRandom(): QuoteEntity?
+
+    @Query("SELECT * FROM quotes WHERE category = :category ORDER BY RANDOM() LIMIT 1")
+    suspend fun getRandomByCategory(category: String): QuoteEntity?
 }

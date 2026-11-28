@@ -52,4 +52,13 @@ class FakeQuoteRepository : QuoteRepository {
     }
 
     override suspend fun getQuoteCount(): Int = store.value.size
+
+    override suspend fun getRandomQuote(category: String?): Quote? {
+        val pool = if (category.isNullOrBlank()) {
+            store.value
+        } else {
+            store.value.filter { it.category == category }
+        }
+        return pool.firstOrNull()
+    }
 }

@@ -83,4 +83,13 @@ class ScreenAccessibilityTest {
         composeRule.onNodeWithText(themeHeading).assertExists()
         checkAllWindows()
     }
+
+    @Test
+    fun presetsSheet_passesAccessibilityChecks() {
+        val presetsLabel = composeRule.activity.getString(R.string.cd_presets)
+        composeRule.onNodeWithContentDescription(presetsLabel).performClick()
+        val presetsTitle = composeRule.activity.getString(R.string.presets_title)
+        composeRule.onNodeWithText(presetsTitle).assertExists()
+        checkAllWindows()
+    }
 }

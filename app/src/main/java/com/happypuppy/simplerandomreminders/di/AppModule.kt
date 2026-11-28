@@ -24,7 +24,9 @@ object AppModule {
             context,
             YappDatabase::class.java,
             "yapp_database",
-        ).build()
+        )
+            .addMigrations(YappDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     @Singleton
