@@ -1,5 +1,7 @@
 package com.happypuppy.simplerandomreminders.ui.screen.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -39,9 +42,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.happypuppy.simplerandomreminders.BuildConfig
@@ -61,6 +67,7 @@ import com.happypuppy.simplerandomreminders.ui.screen.editor.components.Frequenc
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
 import com.happypuppy.simplerandomreminders.ui.theme.SimpleRandomRemindersTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -71,6 +78,8 @@ fun SettingsScreen(
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -130,6 +139,18 @@ fun SettingsScreen(
         onExportPdf = { pdfLauncher.launch("reminders.pdf") },
         onExportJson = { jsonExportLauncher.launch("reminders_backup.json") },
         onImportJson = { jsonImportLauncher.launch(arrayOf("application/json")) },
+        onOpenPrivacyPolicy = {
+            val url = resources.getString(R.string.settings_privacy_policy_url)
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            } catch (_: ActivityNotFoundException) {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        resources.getString(R.string.settings_error_open_browser),
+                    )
+                }
+            }
+        },
         modifier = modifier,
     )
 }
@@ -148,6 +169,7 @@ internal fun SettingsScreenContent(
     onExportPdf: () -> Unit,
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
+    onOpenPrivacyPolicy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -367,24 +389,36 @@ internal fun SettingsScreenContent(
                         border = cardBorder,
                         shape = MaterialTheme.shapes.large,
                     ) {
-                        Column(
-                            modifier = Modifier.padding(AppSpacing.lg),
-                            verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                        Column {
+                            Column(
+                                modifier = Modifier.padding(AppSpacing.lg),
+                                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_version_format, appVersion),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_privacy_summary),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = AppSpacing.lg),
                             )
-                            Text(
-                                text = stringResource(R.string.settings_version_format, appVersion),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_privacy_summary),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            SettingsActionRow(
+                                icon = Icons.Default.Policy,
+                                title = stringResource(R.string.settings_privacy_policy),
+                                subtitle = stringResource(R.string.settings_privacy_policy_subtitle),
+                                onClick = onOpenPrivacyPolicy,
                             )
                         }
                     }
@@ -461,6 +495,7 @@ private fun SettingsScreenPreview() {
             onExportPdf = {},
             onExportJson = {},
             onImportJson = {},
+            onOpenPrivacyPolicy = {},
         )
     }
 }

@@ -81,6 +81,7 @@
     <string name="cd_remove_action_item">Remove action item %1$d</string>
     <string name="editor_error_empty_message">Reminder message cannot be empty</string>
     <string name="editor_error_invalid_time_window">End time must be after start time</string>
+    <string name="editor_error_save_failed">Could not save reminder. Please try again.</string>
 
     <!-- Quotes screen -->
     <string name="quotes_title">Quotes</string>
@@ -114,6 +115,10 @@
     <string name="settings_section_about">About</string>
     <string name="settings_version_format">Version %1$s</string>
     <string name="settings_privacy_summary">Privacy first &#8211; all data stays on your device</string>
+    <string name="settings_privacy_policy">Privacy Policy</string>
+    <string name="settings_privacy_policy_subtitle">Read our offline-first privacy policy online</string>
+    <string name="settings_privacy_policy_url" translatable="false">https://guyguy2.github.io/SimpleRandomReminders/privacy.html</string>
+    <string name="settings_error_open_browser">No browser available to open the Privacy Policy.</string>
     <plurals name="settings_export_pdf_success">
         <item quantity="one">Exported %1$d reminder to PDF</item>
         <item quantity="other">Exported %1$d reminders to PDF</item>
