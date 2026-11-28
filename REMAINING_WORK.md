@@ -188,10 +188,11 @@
 - **Material 3 deprecation fix:** Replaced deprecated `rememberModalBottomSheetState` in `PresetsBottomSheet.kt` with `rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))` (zero compiler warnings).
 - **Verification:** `86/86` JVM unit tests PASS (including `EmojiUtilsTest`, `BundledQuotesLoaderTest`, `ReminderNotificationManagerTest`, expanded `ReminderPresetsTest`, `QuoteMessageResolverTest`, `QuotesViewModelTest`, `ReminderEditorViewModelTest`), `lintDebug` & `lintRelease` 0 errors, `7/7` `Pixel_10` (`emulator-5562`) Compose ATF/instrumented tests PASS, R8-minified release APK (`4.4 MB`) cold-launch smoke-tested on `Pixel_10` with zero crashes, and refreshed `screenshots/{home,editor,quotes,settings}.png`.
 
-## Next Phase (Planned for Later)
+## Next Phase
 
-- **CI/CD pipeline (DONE 2026-11-28):** Upload keystore `~/.config/android-cicd/keystores/key_randomReminders.p12` (PKCS12, RSA 4096, alias `upload`, cert SHA-256 `D5:B1:06:A3:EB:44:36:18:B1:2D:3C:68:50:F9:DF:21:A9:A7:E6:35:DD:A5:2B:2A:6E:BE:90:E1:E8:6B:56:46`), macOS Keychain, git-ignored `keystore.properties`, Dropbox backup, GitHub secrets/vars + protected `production` Environment + GCP WIF IAM bindings, and verified signed `1.0.0 (1)` AAB (`gplay preflight` 0 errors, 4/4 16 KB `.so` aligned, archived at `~/.local/share/android-cicd/artifacts/com.happypuppy.simplerandomreminders/1/app-release.aab`).
-- **Google Play Console / Store presence (remaining for later):**
-  1. Save the upload keystore password from macOS Keychain into LastPass (`Android upload key: Simple Random Reminders`).
-  2. Create app in Google Play Console (`com.happypuppy.simplerandomreminders`), complete App Content declarations (Privacy Policy URL `https://guyguy2.github.io/SimpleRandomReminders/privacy.html`, IARC, Target audience, Data Safety), prepare Play Store listing copy + feature graphic/icon/screenshots, and upload the archived `1.0.0 (1)` AAB manually with Google-generated Play App Signing.
-  3. Ongoing releases then run directly via `/Users/guy/dev/android/cicd` local GPP/Rex pipeline (`apps.json` alias `randomreminders`).
+- **Google Play Console onboarding & initial `1.0.0 (1)` submission (DONE 2026-11-28):**
+  - Rebuilt signed `1.0.0 (1)` AAB from `f6d038b` (`6,070,538` bytes, SHA-256 `b09c97b694e739a480bf23f8d738c7980cd441b6108fbd575e3433f5561d7b4b`, `gplay preflight` 0 errors, 4/4 16 KB `.so` aligned, archived at `~/.local/share/android-cicd/artifacts/com.happypuppy.simplerandomreminders/1/app-release.aab`).
+  - Created Play Console app (`App ID 4975306884290097677`), prepared `docs/store-assets/` (`icon_512.png`, `feature_graphic_1024x500.png`, 4 `Pixel_10` screenshots, `store_listing.md`), completed all 10/10 App Content declarations (`0` pending), Store Settings (`Productivity`), Default Store Listing (`en-US`), configured `178` countries/regions, uploaded signed `1.0.0 (1)` AAB with Google-generated Play App Signing, and submitted all 11 changes for Google Play review (`100%` rollout, Managed publishing off).
+- **Remaining follow-ups:**
+  1. Confirm the upload keystore password from macOS Keychain is saved in LastPass (`Android upload key: Simple Random Reminders`).
+  2. Confirm `1.0.0 (1)` passes initial Google Play review and goes live. Ongoing updates then run via `/Users/guy/dev/android/cicd` local GPP/Rex pipeline (`apps.json` alias `randomreminders`).
