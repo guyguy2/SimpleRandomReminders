@@ -99,8 +99,9 @@ rex do /Users/guy/dev/android/cicd/rex/pipeline.lua app=randomreminders mode=ver
 
 ## Known gaps
 
-- **Planned for later — CI/CD release pipeline & Google Play Console / Store presence:**
-  - Generate upload keystore (`~/.config/android-cicd/keystores/key_randomReminders.p12`), store credentials in macOS Keychain + password manager + Dropbox backup, and configure local `keystore.properties` (plus optional GitHub WIF bindings/secrets if enabling Actions release workflows).
-  - Create app in Google Play Console (`com.happypuppy.simplerandomreminders`), complete App Content declarations (IARC, Target audience, Data Safety, Privacy Policy URL `https://guyguy2.github.io/SimpleRandomReminders/privacy.html`), prepare Play Store listing copy + feature graphic/icon/screenshots, and upload the first signed AAB manually with Google-generated Play App Signing.
-  - Wire subsequent updates through `/Users/guy/dev/android/cicd` local GPP/Rex pipeline (`apps.json` alias `randomreminders`).
+- **CI/CD pipeline is wired & verified** (local upload keystore `~/.config/android-cicd/keystores/key_randomReminders.p12` + macOS Keychain + git-ignored `keystore.properties` + Dropbox backup + GCP WIF bindings + GitHub secrets/vars + protected `production` Environment + verified signed `1.0.0 (1)` AAB archived at `~/.local/share/android-cicd/artifacts/com.happypuppy.simplerandomreminders/1/app-release.aab`).
+- **Planned for later — Google Play Console / Store presence:**
+  - Save the upload keystore password from macOS Keychain into LastPass (`Android upload key: Simple Random Reminders`).
+  - Create app in Google Play Console (`com.happypuppy.simplerandomreminders`), complete App Content declarations (IARC, Target audience, Data Safety, Privacy Policy URL `https://guyguy2.github.io/SimpleRandomReminders/privacy.html`), prepare Play Store listing copy + feature graphic/icon/screenshots, and upload the archived signed `1.0.0 (1)` AAB manually with Google-generated Play App Signing.
+  - Ongoing releases then run directly via `/Users/guy/dev/android/cicd` local GPP/Rex pipeline (`apps.json` alias `randomreminders`).
 - Remaining optional P2/P3 engineering backlog and wave history live in [`IMPROVEMENTS.md`](IMPROVEMENTS.md) and [`REMAINING_WORK.md`](REMAINING_WORK.md).

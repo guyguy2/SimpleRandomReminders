@@ -177,7 +177,8 @@
 
 ## Next Phase (Planned for Later)
 
-- **CI/CD release pipeline & Google Play Console / Store presence:**
-  1. Generate upload keystore (`~/.config/android-cicd/keystores/key_randomReminders.p12`), back up to password manager + Dropbox, store password in macOS Keychain, and configure local `keystore.properties` (and GitHub WIF/secrets if desired).
-  2. Create app in Google Play Console (`com.happypuppy.simplerandomreminders`), complete App Content declarations (Privacy Policy URL `https://guyguy2.github.io/SimpleRandomReminders/privacy.html`, IARC, Target audience, Data Safety), prepare Play Store listing copy + feature graphic/icon/screenshots, and upload first signed AAB manually with Google-generated Play App Signing.
-  3. Enable ongoing releases via `/Users/guy/dev/android/cicd` local GPP/Rex pipeline (`apps.json` alias `randomreminders`).
+- **CI/CD pipeline (DONE 2026-11-28):** Upload keystore `~/.config/android-cicd/keystores/key_randomReminders.p12` (PKCS12, RSA 4096, alias `upload`, cert SHA-256 `D5:B1:06:A3:EB:44:36:18:B1:2D:3C:68:50:F9:DF:21:A9:A7:E6:35:DD:A5:2B:2A:6E:BE:90:E1:E8:6B:56:46`), macOS Keychain, git-ignored `keystore.properties`, Dropbox backup, GitHub secrets/vars + protected `production` Environment + GCP WIF IAM bindings, and verified signed `1.0.0 (1)` AAB (`gplay preflight` 0 errors, 4/4 16 KB `.so` aligned, archived at `~/.local/share/android-cicd/artifacts/com.happypuppy.simplerandomreminders/1/app-release.aab`).
+- **Google Play Console / Store presence (remaining for later):**
+  1. Save the upload keystore password from macOS Keychain into LastPass (`Android upload key: Simple Random Reminders`).
+  2. Create app in Google Play Console (`com.happypuppy.simplerandomreminders`), complete App Content declarations (Privacy Policy URL `https://guyguy2.github.io/SimpleRandomReminders/privacy.html`, IARC, Target audience, Data Safety), prepare Play Store listing copy + feature graphic/icon/screenshots, and upload the archived `1.0.0 (1)` AAB manually with Google-generated Play App Signing.
+  3. Ongoing releases then run directly via `/Users/guy/dev/android/cicd` local GPP/Rex pipeline (`apps.json` alias `randomreminders`).
