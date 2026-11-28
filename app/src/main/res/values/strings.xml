@@ -3,6 +3,142 @@
     <string name="notification_channel_name">Reminders</string>
     <string name="notification_channel_description">Random reminder notifications</string>
 
+    <!-- Common actions & navigation -->
+    <string name="cd_navigate_back">Back</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_ok">OK</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_clear_search">Clear search</string>
+
+    <!-- Home screen -->
+    <string name="home_title">Reminders</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_close_search">Close search</string>
+    <string name="cd_quotes">Quotes</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_add_reminder">Add reminder</string>
+    <string name="home_search_placeholder">Search reminders&#8230;</string>
+    <string name="home_empty_title">No reminders yet</string>
+    <string name="home_empty_subtitle">Create a reminder and let the app surprise you at random times throughout the day.</string>
+    <string name="home_empty_cta">Add first reminder</string>
+    <string name="home_search_empty_title">No matching reminders</string>
+    <string name="home_search_empty_subtitle">Try a different search term or clear your filter.</string>
+    <string name="home_reminder_deleted">Reminder deleted</string>
+    <string name="home_exact_alarm_title">Allow exact alarms for timely reminders</string>
+    <string name="home_exact_alarm_body">Grant exact alarm permission so your random reminders fire on schedule.</string>
+    <string name="home_exact_alarm_cta">Allow</string>
+    <string name="reminder_frequency_short">%1$dx/day</string>
+    <string name="reminder_time_window_format">%1$s&#8211;%2$s</string>
+    <string name="reminder_status_paused">Paused</string>
+
+    <!-- Sort modes -->
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_alphabetical">A&#8211;Z</string>
+    <string name="sort_color">Color</string>
+
+    <!-- Colors -->
+    <string name="color_teal">Teal</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_green">Green</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_indigo">Indigo</string>
+
+    <!-- Editor screen -->
+    <string name="editor_title_new">New Reminder</string>
+    <string name="editor_title_edit">Edit Reminder</string>
+    <string name="editor_message_label">Reminder message</string>
+    <string name="editor_message_placeholder">What do you want to be reminded of?</string>
+    <string name="editor_color_label">Color</string>
+    <string name="editor_schedule_section">Schedule</string>
+    <string name="editor_frequency_label">Frequency</string>
+    <string name="editor_frequency_value">%1$dx per day</string>
+    <string name="editor_time_window_label">Time Window</string>
+    <string name="editor_time_from">From</string>
+    <string name="editor_time_to">To</string>
+    <string name="editor_time_picker_start_title">Select start time</string>
+    <string name="editor_time_picker_end_title">Select end time</string>
+    <string name="editor_active_days_label">Active Days</string>
+    <string name="days_every_day">Every day</string>
+    <string name="days_weekdays">Weekdays</string>
+    <string name="days_weekends">Weekends</string>
+    <plurals name="days_custom_count">
+        <item quantity="one">%1$d day per week</item>
+        <item quantity="other">%1$d days per week</item>
+    </plurals>
+    <string name="editor_sound_label">Notification Sound</string>
+    <string name="editor_sound_default">Default</string>
+    <string name="editor_sound_custom">Custom sound</string>
+    <string name="editor_preview_notification">Preview notification</string>
+    <string name="editor_action_items_label">Action Items (Yes/No questions)</string>
+    <string name="editor_action_item_placeholder">e.g., Did I stretch?</string>
+    <string name="editor_add_action_item">Add action item</string>
+    <string name="cd_remove_action_item">Remove action item %1$d</string>
+    <string name="editor_error_empty_message">Reminder message cannot be empty</string>
+    <string name="editor_error_invalid_time_window">End time must be after start time</string>
+
+    <!-- Quotes screen -->
+    <string name="quotes_title">Quotes</string>
+    <string name="quotes_search_placeholder">Search quotes&#8230;</string>
+    <string name="quotes_category_all">All</string>
+    <string name="quotes_text_format">&#8220;%1$s&#8221;</string>
+    <string name="quotes_author_format">&#8212; %1$s</string>
+    <string name="quotes_add_as_reminder">Add as Reminder</string>
+    <string name="quotes_empty_title">No matching quotes</string>
+    <string name="quotes_empty_subtitle">Try another keyword or switch category.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_defaults">Defaults for New Reminders</string>
+    <string name="settings_default_frequency">Default frequency</string>
+    <string name="settings_default_active_days">Default active days</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_dynamic_color_title">Dynamic color (Material You)</string>
+    <string name="settings_dynamic_color_subtitle">Use wallpaper-based colors</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_export_pdf">Export as PDF</string>
+    <string name="settings_export_pdf_subtitle">Save a formatted summary of your reminders</string>
+    <string name="settings_export_json">Export as JSON</string>
+    <string name="settings_export_json_subtitle">Back up your reminders to a JSON file</string>
+    <string name="settings_import_json">Import from JSON</string>
+    <string name="settings_import_json_subtitle">Restore reminders from a JSON backup</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_version_format">Version %1$s</string>
+    <string name="settings_privacy_summary">Privacy first &#8211; all data stays on your device</string>
+    <plurals name="settings_export_pdf_success">
+        <item quantity="one">Exported %1$d reminder to PDF</item>
+        <item quantity="other">Exported %1$d reminders to PDF</item>
+    </plurals>
+    <plurals name="settings_export_json_success">
+        <item quantity="one">Exported %1$d reminder to JSON</item>
+        <item quantity="other">Exported %1$d reminders to JSON</item>
+    </plurals>
+    <plurals name="settings_import_json_success">
+        <item quantity="one">Imported %1$d reminder</item>
+        <item quantity="other">Imported %1$d reminders</item>
+    </plurals>
+    <string name="settings_error_export_pdf">Could not export PDF. Please try another location.</string>
+    <string name="settings_error_export_json">Could not export JSON backup. Please try another location.</string>
+    <string name="settings_error_import_json">Could not import backup. Make sure you chose a valid JSON file.</string>
+
+    <!-- Notifications & Widget -->
+    <string name="notification_action_yes">Yes &#8211; %1$s</string>
+    <string name="notification_action_no">No</string>
+    <string name="notification_preview_fallback">Preview reminder</string>
+    <string name="widget_title">Reminder</string>
+    <string name="widget_empty">No active reminders</string>
+    <string name="widget_tap_to_open">Tap to open</string>
+    <string name="widget_loading">Loading&#8230;</string>
+
     <!-- Accessibility -->
     <string name="a11y_enable_reminder">Enable reminder: %1$s</string>
     <string name="a11y_disable_reminder">Disable reminder: %1$s</string>

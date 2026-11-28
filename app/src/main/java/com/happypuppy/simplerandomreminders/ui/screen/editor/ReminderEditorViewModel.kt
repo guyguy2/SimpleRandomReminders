@@ -20,6 +20,12 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import javax.inject.Inject
 
+/** Typed validation errors mapped to localized string resources in the UI layer. */
+enum class EditorValidationError {
+    EMPTY_MESSAGE,
+    INVALID_TIME_WINDOW,
+}
+
 data class EditorUiState(
     val message: String = "",
     val color: ReminderColor = ReminderColor.TEAL,
@@ -32,7 +38,7 @@ data class EditorUiState(
     val isEditing: Boolean = false,
     val isSaving: Boolean = false,
     val isLoaded: Boolean = false,
-    val validationError: String? = null,
+    val validationError: EditorValidationError? = null,
 )
 
 /** One-shot events the editor screen reacts to (navigation), delivered via [ReminderEditorViewModel.events]. */
@@ -79,7 +85,6 @@ class ReminderEditorViewModel @Inject constructor(
                     return@launch
                 }
             }
-            // Load defaults for new reminder
             val prefs = preferencesDataStore.preferences.first()
             _uiState.value = EditorUiState(
                 message = initialMessage,
@@ -108,11 +113,11 @@ class ReminderEditorViewModel @Inject constructor(
     }
 
     fun onStartTimeChanged(minutes: Int) {
-        _uiState.update { it.copy(timeWindowStartMinutes = minutes) }
+        _uiState.update { it.copy(timeWindowStartMinutes = minutes, validationError = null) }
     }
 
     fun onEndTimeChanged(minutes: Int) {
-        _uiState.update { it.copy(timeWindowEndMinutes = minutes) }
+        _uiState.update { it.copy(timeWindowEndMinutes = minutes, validationError = null) }
     }
 
     fun onDayToggled(day: DayOfWeek) {
@@ -168,11 +173,11 @@ class ReminderEditorViewModel @Inject constructor(
     fun save() {
         val state = _uiState.value
         if (state.message.isBlank()) {
-            _uiState.update { it.copy(validationError = "Reminder message cannot be empty") }
+            _uiState.update { it.copy(validationError = EditorValidationError.EMPTY_MESSAGE) }
             return
         }
         if (state.timeWindowEndMinutes <= state.timeWindowStartMinutes) {
-            _uiState.update { it.copy(validationError = "End time must be after start time") }
+            _uiState.update { it.copy(validationError = EditorValidationError.INVALID_TIME_WINDOW) }
             return
         }
 
@@ -209,11 +214,8 @@ class ReminderEditorViewModel @Inject constructor(
                 )
             }
 
-            // Persist the reminder and obtain the canonical instance (with id) before any scheduling.
             val savedReminder = if (state.isEditing) {
                 reminderRepository.updateReminder(reminder)
-                // Cancel any previously scheduled alarms for this reminder so we can re-schedule with the
-                // possibly-updated time window / frequency.
                 reminderScheduler.cancelReminder(reminder)
                 reminder
             } else {
@@ -221,7 +223,6 @@ class ReminderEditorViewModel @Inject constructor(
                 reminder.copy(id = id)
             }
 
-            // Schedule exactly once if the reminder is active.
             if (savedReminder.isActive) {
                 reminderScheduler.scheduleReminder(savedReminder)
             }

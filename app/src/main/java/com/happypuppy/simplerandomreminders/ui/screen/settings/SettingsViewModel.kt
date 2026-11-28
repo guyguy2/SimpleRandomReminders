@@ -20,11 +20,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
+/** Typed export/import failures mapped to localized user-friendly copy in the UI layer. */
+enum class SettingsErrorType {
+    EXPORT_PDF_FAILED,
+    EXPORT_JSON_FAILED,
+    IMPORT_JSON_FAILED,
+}
+
 sealed interface SettingsEvent {
     data class ExportPdfSuccess(val count: Int) : SettingsEvent
     data class ExportJsonSuccess(val count: Int) : SettingsEvent
     data class ImportJsonSuccess(val count: Int) : SettingsEvent
-    data class Error(val message: String) : SettingsEvent
+    data class Error(val type: SettingsErrorType) : SettingsEvent
 }
 
 @HiltViewModel
@@ -81,8 +88,8 @@ class SettingsViewModel @Inject constructor(
                 }
             }.onSuccess { count ->
                 _events.send(SettingsEvent.ExportPdfSuccess(count))
-            }.onFailure { e ->
-                _events.send(SettingsEvent.Error(e.message ?: "PDF export failed"))
+            }.onFailure {
+                _events.send(SettingsEvent.Error(SettingsErrorType.EXPORT_PDF_FAILED))
             }
         }
     }
@@ -97,8 +104,8 @@ class SettingsViewModel @Inject constructor(
                 }
             }.onSuccess { count ->
                 _events.send(SettingsEvent.ExportJsonSuccess(count))
-            }.onFailure { e ->
-                _events.send(SettingsEvent.Error(e.message ?: "JSON export failed"))
+            }.onFailure {
+                _events.send(SettingsEvent.Error(SettingsErrorType.EXPORT_JSON_FAILED))
             }
         }
     }
@@ -113,10 +120,9 @@ class SettingsViewModel @Inject constructor(
                 }
             }.onSuccess { count ->
                 _events.send(SettingsEvent.ImportJsonSuccess(count))
-            }.onFailure { e ->
-                _events.send(SettingsEvent.Error(e.message ?: "JSON import failed"))
+            }.onFailure {
+                _events.send(SettingsEvent.Error(SettingsErrorType.IMPORT_JSON_FAILED))
             }
         }
     }
 }
-

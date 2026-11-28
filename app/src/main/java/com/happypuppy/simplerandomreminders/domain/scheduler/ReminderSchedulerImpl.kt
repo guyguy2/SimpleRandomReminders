@@ -27,14 +27,11 @@ class ReminderSchedulerImpl @Inject constructor(
         get() = context.getSystemService(AlarmManager::class.java)
 
     private fun canScheduleExactAlarms(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val can = alarmManager.canScheduleExactAlarms()
-            if (!can) {
-                Log.w(TAG, "Exact alarm permission not granted, skipping scheduling")
-            }
-            return can
+        val can = alarmManager.canScheduleExactAlarms()
+        if (!can) {
+            Log.w(TAG, "Exact alarm permission not granted, skipping scheduling")
         }
-        return true
+        return can
     }
 
     override suspend fun scheduleReminder(reminder: Reminder) {

@@ -1,18 +1,15 @@
 package com.happypuppy.simplerandomreminders.util
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Narrow contract for PDF/JSON backup used by [com.happypuppy.simplerandomreminders.ui.screen.settings.SettingsViewModel].
- * Destinations are URI *strings* (not [Uri]) so ViewModel unit tests stay free of android.jar
- * stub limitations (`Uri.EMPTY` is null on the JVM unit-test classpath).
- *
- * Concrete implementation: [DefaultReminderBackupExporter].
+ * Abstraction over PDF/JSON backup I/O so [com.happypuppy.simplerandomreminders.ui.screen.settings.SettingsViewModel]
+ * can be unit-tested on the JVM without Android's `ContentResolver` or `Uri` stubs.
  */
 interface ReminderBackupExporter {
     fun exportPdf(reminders: List<Reminder>, outputUri: String)
@@ -22,18 +19,17 @@ interface ReminderBackupExporter {
 
 @Singleton
 class DefaultReminderBackupExporter @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) : ReminderBackupExporter {
 
     override fun exportPdf(reminders: List<Reminder>, outputUri: String) {
-        PdfExporter.exportToPdf(context, reminders, Uri.parse(outputUri))
+        PdfExporter.exportToPdf(context, reminders, outputUri.toUri())
     }
 
     override fun exportJson(reminders: List<Reminder>, outputUri: String) {
-        JsonBackupManager.exportToJson(context, reminders, Uri.parse(outputUri))
+        JsonBackupManager.exportToJson(context, reminders, outputUri.toUri())
     }
 
-    override fun importJson(inputUri: String): List<Reminder> {
-        return JsonBackupManager.importFromJson(context, Uri.parse(inputUri))
-    }
+    override fun importJson(inputUri: String): List<Reminder> =
+        JsonBackupManager.importFromJson(context, inputUri.toUri())
 }

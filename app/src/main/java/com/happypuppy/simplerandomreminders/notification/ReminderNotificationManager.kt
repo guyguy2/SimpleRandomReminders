@@ -5,8 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.core.app.NotificationCompat
+import androidx.core.net.toUri
 import com.happypuppy.simplerandomreminders.MainActivity
 import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
@@ -16,7 +16,7 @@ import javax.inject.Singleton
 
 @Singleton
 class ReminderNotificationManager @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) : NotificationPreviewer {
     private val notificationManager: NotificationManager
         get() = context.getSystemService(NotificationManager::class.java)
@@ -52,12 +52,10 @@ class ReminderNotificationManager @Inject constructor(
             .setAutoCancel(true)
             .setContentIntent(tapPendingIntent)
 
-        // Custom sound
         reminder.notificationSoundUri?.let { uriString ->
-            builder.setSound(Uri.parse(uriString))
+            builder.setSound(uriString.toUri())
         }
 
-        // Action items - add Yes/No buttons for the first action item
         val firstAction = reminder.actionItems.firstOrNull()
         if (firstAction != null) {
             val yesIntent = Intent(context, NotificationActionReceiver::class.java).apply {
@@ -84,8 +82,16 @@ class ReminderNotificationManager @Inject constructor(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-            builder.addAction(0, "Yes - ${firstAction.question}", yesPendingIntent)
-            builder.addAction(0, "No", noPendingIntent)
+            builder.addAction(
+                0,
+                context.getString(R.string.notification_action_yes, firstAction.question),
+                yesPendingIntent,
+            )
+            builder.addAction(
+                0,
+                context.getString(R.string.notification_action_no),
+                noPendingIntent,
+            )
         }
 
         notificationManager.notify(reminder.id.toInt(), builder.build())
@@ -102,16 +108,17 @@ class ReminderNotificationManager @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val resolvedText = message.ifBlank { context.getString(R.string.notification_preview_fallback) }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentText(message.ifBlank { "Preview reminder" })
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message.ifBlank { "Preview reminder" }))
+            .setContentText(resolvedText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(resolvedText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(tapPendingIntent)
 
-        soundUri?.let { builder.setSound(Uri.parse(it)) }
+        soundUri?.let { builder.setSound(it.toUri()) }
 
         notificationManager.notify(PREVIEW_NOTIFICATION_ID, builder.build())
     }

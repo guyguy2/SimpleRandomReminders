@@ -1,32 +1,82 @@
-# IntelliJ / Android Studio
-*.iml
-.idea/
+# Built application files
+*.apk
+*.apk.idsig
+*.aar
+*.ap_
+*.aab
+app/release/
 
-# Gradle
+# Files for the ART/Dalvik VM & Java
+*.dex
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+app/src/main/play/release-notes/
+
+# Gradle / Kotlin caches & build outputs
 .gradle/
-/build/
+.kotlin/
+build/
 **/build/
-/captures/
 
 # Local configuration (contains SDK path - never commit)
 local.properties
 
-# Native build caches
+# Logs & profiling
+*.log
+*.hprof
+hs_err_pid*
+
+# IDE
+*.iml
+/.idea/
+.navigation/
+captures/
+.vscode/
+
+# External native build & lint
 .externalNativeBuild/
 .cxx/
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+lint/reports/
 
-# Keystores (sensitive - never commit)
+# Keystore, signing & CI secret files (never commit)
 *.jks
-*.keystore
 *.p12
+*.pfx
+*.pk8
+*.crt
+*.cer
+*.keystore
+*.pem
+*.key
+keystore.properties
+signing.properties
+play-key.json
+*service-account*.json
+google-services.json
+.env
+.env.*
+.secure_files/
 
-# APKs and AABs
-*.apk
-*.aab
-*.ap_
-
-# macOS
-.DS_Store
-
-# Claude Code per-project skills/cache
+# AI assistant local state
 .claude/
+.gemini/
+.cursor/
+.codex/
+.antigravity*
+.aider*
+
+# OS & editor temp files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.orig
+*~

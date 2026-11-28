@@ -5,25 +5,31 @@ import android.content.Intent
 import android.media.RingtoneManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -33,13 +39,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.happypuppy.simplerandomreminders.R
+import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
+import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.ActionItemEditor
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.ColorPickerRow
@@ -47,39 +64,50 @@ import com.happypuppy.simplerandomreminders.ui.screen.editor.components.DayOfWee
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.FrequencySlider
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.NotificationSoundPicker
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.TimeWindowPicker
+import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
+import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
+import com.happypuppy.simplerandomreminders.ui.theme.SimpleRandomRemindersTheme
+import java.time.DayOfWeek
 
 @Composable
 fun ReminderEditorScreen(
     reminderId: Long,
-    initialMessage: String = "",
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialMessage: String = "",
     viewModel: ReminderEditorViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = LocalResources.current
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(reminderId) {
         viewModel.loadReminder(reminderId, initialMessage)
     }
 
     LaunchedEffect(uiState.validationError) {
-        uiState.validationError?.let {
-            snackbarHostState.showSnackbar(it)
+        val error = uiState.validationError ?: return@LaunchedEffect
+        val message = when (error) {
+            EditorValidationError.EMPTY_MESSAGE -> resources.getString(R.string.editor_error_empty_message)
+            EditorValidationError.INVALID_TIME_WINDOW -> resources.getString(R.string.editor_error_invalid_time_window)
         }
+        snackbarHostState.showSnackbar(message)
     }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                EditorEvent.Saved -> onNavigateBack()
+                EditorEvent.Saved -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onNavigateBack()
+                }
             }
         }
     }
 
     val soundPickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
+        ActivityResultContracts.StartActivityForResult(),
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val uri = result.data?.let { data ->
@@ -93,129 +121,254 @@ fun ReminderEditorScreen(
         }
     }
 
+    ReminderEditorContent(
+        uiState = uiState,
+        snackbarHostState = snackbarHostState,
+        onNavigateBack = onNavigateBack,
+        onSave = viewModel::save,
+        onMessageChanged = viewModel::onMessageChanged,
+        onColorChanged = viewModel::onColorChanged,
+        onFrequencyChanged = viewModel::onFrequencyChanged,
+        onStartTimeChanged = viewModel::onStartTimeChanged,
+        onEndTimeChanged = viewModel::onEndTimeChanged,
+        onDayToggled = viewModel::onDayToggled,
+        onDaysSelected = viewModel::onDaysSelected,
+        onRequestSoundPicker = {
+            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                uiState.notificationSoundUri?.let { uri ->
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uri.toUri())
+                }
+            }
+            soundPickerLauncher.launch(intent)
+        },
+        onPreviewNotification = viewModel::previewNotification,
+        onActionItemQuestionChanged = viewModel::onActionItemQuestionChanged,
+        onRemoveActionItem = viewModel::onRemoveActionItem,
+        onAddActionItem = viewModel::onAddActionItem,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun ReminderEditorContent(
+    uiState: EditorUiState,
+    snackbarHostState: SnackbarHostState,
+    onNavigateBack: () -> Unit,
+    onSave: () -> Unit,
+    onMessageChanged: (String) -> Unit,
+    onColorChanged: (ReminderColor) -> Unit,
+    onFrequencyChanged: (Int) -> Unit,
+    onStartTimeChanged: (Int) -> Unit,
+    onEndTimeChanged: (Int) -> Unit,
+    onDayToggled: (DayOfWeek) -> Unit,
+    onDaysSelected: (Set<DayOfWeek>) -> Unit,
+    onRequestSoundPicker: () -> Unit,
+    onPreviewNotification: () -> Unit,
+    onActionItemQuestionChanged: (Int, String) -> Unit,
+    onRemoveActionItem: (Int) -> Unit,
+    onAddActionItem: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBorder = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
+
     Scaffold(
         topBar = {
             YappTopBar(
-                title = if (uiState.isEditing) "Edit Reminder" else "New Reminder",
+                title = stringResource(
+                    if (uiState.isEditing) R.string.editor_title_edit else R.string.editor_title_new,
+                ),
                 onNavigateBack = onNavigateBack,
             )
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = viewModel::save,
+                onClick = onSave,
                 containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
-                Icon(Icons.Default.Check, contentDescription = "Save")
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = stringResource(R.string.action_save),
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         modifier = modifier,
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(innerPadding),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            OutlinedTextField(
-                value = uiState.message,
-                onValueChange = viewModel::onMessageChanged,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Reminder message") },
-                placeholder = { Text("What do you want to be reminded of?") },
-                minLines = 3,
-                maxLines = 5,
-                isError = uiState.validationError != null,
-            )
-
-            ColorPickerRow(
-                selectedColor = uiState.color,
-                onColorSelected = viewModel::onColorChanged,
-            )
-
-            // Schedule section grouped in a card
-            OutlinedCard(
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = AppSpacing.maxContentWidth)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = AppSpacing.lg),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.lg),
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                Spacer(modifier = Modifier.height(AppSpacing.xs))
+
+                val isMessageError = uiState.validationError == EditorValidationError.EMPTY_MESSAGE
+                OutlinedTextField(
+                    value = uiState.message,
+                    onValueChange = onMessageChanged,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.editor_message_label)) },
+                    placeholder = { Text(stringResource(R.string.editor_message_placeholder)) },
+                    supportingText = if (isMessageError) {
+                        { Text(stringResource(R.string.editor_error_empty_message)) }
+                    } else {
+                        null
+                    },
+                    minLines = 3,
+                    maxLines = 5,
+                    isError = isMessageError,
+                )
+
+                ColorPickerRow(
+                    selectedColor = uiState.color,
+                    onColorSelected = onColorChanged,
+                )
+
+                // Schedule section grouped in a tonal card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    border = cardBorder,
+                    shape = MaterialTheme.shapes.large,
                 ) {
-                    Text(
-                        text = "Schedule",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    Column(
+                        modifier = Modifier.padding(AppSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.lg),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.editor_schedule_section),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { heading() },
+                        )
 
-                    FrequencySlider(
-                        frequency = uiState.frequencyPerDay,
-                        onFrequencyChanged = viewModel::onFrequencyChanged,
-                    )
+                        FrequencySlider(
+                            frequency = uiState.frequencyPerDay,
+                            onFrequencyChanged = onFrequencyChanged,
+                        )
 
-                    TimeWindowPicker(
-                        startMinutes = uiState.timeWindowStartMinutes,
-                        endMinutes = uiState.timeWindowEndMinutes,
-                        onStartChanged = viewModel::onStartTimeChanged,
-                        onEndChanged = viewModel::onEndTimeChanged,
-                    )
+                        TimeWindowPicker(
+                            startMinutes = uiState.timeWindowStartMinutes,
+                            endMinutes = uiState.timeWindowEndMinutes,
+                            isError = uiState.validationError == EditorValidationError.INVALID_TIME_WINDOW,
+                            onStartChanged = onStartTimeChanged,
+                            onEndChanged = onEndTimeChanged,
+                        )
 
-                    DayOfWeekSelector(
-                        selectedDays = uiState.activeDays,
-                        onDayToggled = viewModel::onDayToggled,
-                        onDaysSelected = viewModel::onDaysSelected,
-                    )
+                        DayOfWeekSelector(
+                            selectedDays = uiState.activeDays,
+                            onDayToggled = onDayToggled,
+                            onDaysSelected = onDaysSelected,
+                        )
+                    }
                 }
-            }
 
-            HorizontalDivider()
+                // Sound & preview section
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    border = cardBorder,
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(AppSpacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.md),
+                    ) {
+                        NotificationSoundPicker(
+                            soundUri = uiState.notificationSoundUri,
+                            onRequestSoundPicker = onRequestSoundPicker,
+                        )
 
-            NotificationSoundPicker(
-                soundUri = uiState.notificationSoundUri,
-                onSoundSelected = viewModel::onSoundUriChanged,
-                onRequestSoundPicker = {
-                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
-                        uiState.notificationSoundUri?.let { uri ->
-                            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, android.net.Uri.parse(uri))
+                        OutlinedButton(
+                            onClick = onPreviewNotification,
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = null,
+                            )
+                            Spacer(modifier = Modifier.width(AppSpacing.sm))
+                            Text(stringResource(R.string.editor_preview_notification))
                         }
                     }
-                    soundPickerLauncher.launch(intent)
-                },
-            )
+                }
 
-            OutlinedButton(
-                onClick = viewModel::previewNotification,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            ) {
-                Icon(
-                    Icons.Default.Notifications,
-                    contentDescription = null,
-                    modifier = Modifier.padding(end = 8.dp),
+                // Action items section
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    border = cardBorder,
+                    shape = MaterialTheme.shapes.large,
+                ) {
+                    ActionItemEditor(
+                        actionItems = uiState.actionItems,
+                        onQuestionChanged = onActionItemQuestionChanged,
+                        onRemoveItem = onRemoveActionItem,
+                        onAddItem = onAddActionItem,
+                        modifier = Modifier.padding(AppSpacing.lg),
+                    )
+                }
+
+                Spacer(
+                    modifier = Modifier
+                        .height(88.dp)
+                        .navigationBarsPadding(),
                 )
-                Text("Preview notification")
             }
-
-            HorizontalDivider()
-
-            ActionItemEditor(
-                actionItems = uiState.actionItems,
-                onQuestionChanged = viewModel::onActionItemQuestionChanged,
-                onRemoveItem = viewModel::onRemoveActionItem,
-                onAddItem = viewModel::onAddActionItem,
-            )
-
-            // Enough space to scroll past FAB
-            Spacer(
-                modifier = Modifier
-                    .height(88.dp)
-                    .navigationBarsPadding(),
-            )
         }
+    }
+}
+
+@PreviewLightDark
+@PreviewFontScale
+@Composable
+private fun ReminderEditorPreview() {
+    SimpleRandomRemindersTheme(darkModePreference = DarkModePreference.SYSTEM, dynamicColor = false) {
+        ReminderEditorContent(
+            uiState = EditorUiState(
+                message = "Take a 2-minute stretch break",
+                color = ReminderColor.TEAL,
+                frequencyPerDay = 4,
+                isEditing = false,
+                isLoaded = true,
+            ),
+            snackbarHostState = remember { SnackbarHostState() },
+            onNavigateBack = {},
+            onSave = {},
+            onMessageChanged = {},
+            onColorChanged = {},
+            onFrequencyChanged = {},
+            onStartTimeChanged = {},
+            onEndTimeChanged = {},
+            onDayToggled = {},
+            onDaysSelected = {},
+            onRequestSoundPicker = {},
+            onPreviewNotification = {},
+            onActionItemQuestionChanged = { _, _ -> },
+            onRemoveActionItem = {},
+            onAddActionItem = {},
+        )
     }
 }

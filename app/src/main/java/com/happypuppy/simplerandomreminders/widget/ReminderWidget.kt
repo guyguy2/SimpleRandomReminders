@@ -1,7 +1,6 @@
 package com.happypuppy.simplerandomreminders.widget
 
 import android.content.Context
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -18,8 +17,8 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.happypuppy.simplerandomreminders.MainActivity
+import com.happypuppy.simplerandomreminders.R
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +26,7 @@ import kotlinx.coroutines.withContext
 class ReminderWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val widgetTitle = context.getString(R.string.widget_title)
         val reminderText = withContext(Dispatchers.IO) {
             try {
                 val entryPoint = EntryPointAccessors.fromApplication(
@@ -34,9 +34,10 @@ class ReminderWidget : GlanceAppWidget() {
                     WidgetEntryPoint::class.java,
                 )
                 val activeReminders = entryPoint.reminderRepository().getActiveReminders()
-                activeReminders.randomOrNull()?.message ?: "No active reminders"
+                activeReminders.randomOrNull()?.message
+                    ?: context.getString(R.string.widget_empty)
             } catch (_: Exception) {
-                "Tap to open"
+                context.getString(R.string.widget_tap_to_open)
             }
         }
 
@@ -51,10 +52,10 @@ class ReminderWidget : GlanceAppWidget() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Reminder",
+                        text = widgetTitle,
                         style = TextStyle(
                             fontWeight = FontWeight.Bold,
-                            color = ColorProvider(Color(0xFF35B5B5)),
+                            color = GlanceTheme.colors.primary,
                         ),
                     )
                     Text(

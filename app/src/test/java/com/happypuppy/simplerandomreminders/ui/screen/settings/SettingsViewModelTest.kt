@@ -98,14 +98,14 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `exportPdf failure emits Error with exception message`() = runTest {
+    fun `exportPdf failure emits typed Error without leaking exception message`() = runTest {
         repo.seed(listOf(reminder(1)))
         exporter.exportPdfError = IllegalStateException("disk full")
         val vm = viewModel()
 
         vm.events.test {
             vm.exportPdf(testUri)
-            assertEquals(SettingsEvent.Error("disk full"), awaitItem())
+            assertEquals(SettingsEvent.Error(SettingsErrorType.EXPORT_PDF_FAILED), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
         assertTrue(exporter.exports.isEmpty())
@@ -127,14 +127,14 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `exportJson failure emits Error with fallback message when throwable has no message`() =
+    fun `exportJson failure emits typed Error when throwable has no message`() =
         runTest {
             exporter.exportJsonError = RuntimeException()
             val vm = viewModel()
 
             vm.events.test {
                 vm.exportJson(testUri)
-                assertEquals(SettingsEvent.Error("JSON export failed"), awaitItem())
+                assertEquals(SettingsEvent.Error(SettingsErrorType.EXPORT_JSON_FAILED), awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
         }
@@ -160,13 +160,13 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `importJson failure emits Error and does not insert`() = runTest {
+    fun `importJson failure emits typed Error and does not insert`() = runTest {
         exporter.importJsonError = IllegalArgumentException("bad backup")
         val vm = viewModel()
 
         vm.events.test {
             vm.importJson(testUri)
-            assertEquals(SettingsEvent.Error("bad backup"), awaitItem())
+            assertEquals(SettingsEvent.Error(SettingsErrorType.IMPORT_JSON_FAILED), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
 

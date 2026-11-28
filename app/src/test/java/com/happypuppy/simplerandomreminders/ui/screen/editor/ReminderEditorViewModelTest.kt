@@ -125,7 +125,7 @@ class ReminderEditorViewModelTest {
         }
 
         assertEquals(
-            "Reminder message cannot be empty",
+            EditorValidationError.EMPTY_MESSAGE,
             vm.uiState.value.validationError,
         )
         assertTrue(repo.currentReminders().isEmpty())
@@ -146,7 +146,7 @@ class ReminderEditorViewModelTest {
         }
 
         assertEquals(
-            "End time must be after start time",
+            EditorValidationError.INVALID_TIME_WINDOW,
             vm.uiState.value.validationError,
         )
         assertTrue(scheduler.scheduled.isEmpty())
