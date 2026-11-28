@@ -4,6 +4,9 @@ An Android app that delivers your custom reminder messages at random times throu
 
 Inspired by the iOS app "Yapp Random Reminders". Fully free, offline-first, no ads, no accounts, and no internet permission required.
 
+- **Status:** In development (preparing for Google Play)
+- **Privacy Policy:** [guyguy2.github.io/SimpleRandomReminders/privacy.html](https://guyguy2.github.io/SimpleRandomReminders/privacy.html)
+
 ---
 
 ## Screenshots
@@ -30,11 +33,11 @@ Inspired by the iOS app "Yapp Random Reminders". Fully free, offline-first, no a
 
 ## Privacy
 
-All data stays on your device. No accounts, no cloud sync, no analytics, no tracking, and no internet permission.
+All data stays on your device. No accounts, no cloud sync, no analytics, no tracking, and no internet permission. See the full [Privacy Policy](https://guyguy2.github.io/SimpleRandomReminders/privacy.html).
 
 ## Requirements
 
-- Android 12 (API 31) or higher (`targetSdk 36`)
+- Android 12 (API 31) or higher (`compileSdk 37.1`, `targetSdk 36`)
 
 ## Tech Stack
 
@@ -46,7 +49,7 @@ All data stays on your device. No accounts, no cloud sync, no analytics, no trac
 - AlarmManager (exact alarm scheduling)
 - Glance `1.2.0` (home screen widget)
 - Navigation Compose `2.10.2` (type-safe routes with `kotlinx.serialization`)
-- AGP `9.5.3` + Gradle `9.9.2`
+- AGP `9.5.3` + Gradle `9.9.3` + Gradle Play Publisher `4.1.2`
 
 ## Building & Testing
 

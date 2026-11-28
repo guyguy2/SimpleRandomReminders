@@ -162,12 +162,22 @@
 - Verification: `assembleDebug testDebugUnitTest` PASS. Tests **44/44** (1 placeholder + 8 Home + 11 Editor + 9 Settings + 7 Quotes + 8 RandomTimeGenerator).
 - New issues logged in IMPROVEMENTS.md as W12-1..W12-6 (alarm reshuffle on every launch, editor save failure path, search collapse keeps query, duplicate fallback minutes, receiver timeout, annotation-target warning).
 
-## Next Session Resume (post Wave 12) - canonical
+## Session 2026-11-28 - Waves 13 & 14 (Standardization, UX/ATF, Reliability & Privacy Policy)
 
-- **Baseline:** assembleDebug + **44/44** unit tests. All P0/P1 closed. Open P2: P2-5 strings.xml extraction, P2-6 `formatMinutes` dedupe, P2-7 `activeDays` TypeConverter, P2-10 exact-alarm rationale dialog.
-- **Do next (pick one):**
-  1. **W12-1:** make `ReminderSchedulerImpl.scheduleReminder` idempotent (cancel today's request codes first) and decide whether `MainActivity` should reshuffle alarms on every launch. Add a scheduler test seam if touching this.
-  2. **W12-2:** `runCatching` around `save()` persistence + `EditorEvent.Error`; test with a throwing fake repo.
-  3. **P2-5:** strings.xml extraction (Wave 12 already added the first `a11y_*` strings, follow that pattern).
-  4. Small: W12-5 receiver timeout, P2-6 `formatMinutes`, W12-6 `@param:ApplicationContext`.
-- **Resume prompt:** Read the Wave 12 session block above plus the "New in Wave 12" table in `IMPROVEMENTS.md`. Use `JAVA_HOME=~/.gradle/jdks/eclipse_adoptium-17-aarch64-os_x.2/jdk-17.0.19+10/Contents/Home`.
+- **Wave 13 (`2903a3a`):** Standardized repo to HappyPuppyApps workspace conventions (`AGENTS.md` + `CLAUDE.md -> AGENTS.md`, MIT `LICENSE`, hardened `.gitignore`, SHA-pinned `.github/workflows/ci.yml` + `dependabot.yml`, shared skills symlinks, `cicd/apps.json` alias `randomreminders` on port `5562`), upgraded toolchain (`compileSdk 37.1`, `targetSdk 36` Variant API gate, AGP `9.5.3`, Kotlin `2.4.21`, KSP `2.3.14`, Compose BOM `2026.11.01`, Room `2.8.5`, Hilt `2.60.1`, DataStore `1.3.0`, Glance `1.2.0`, Nav `2.10.2`, GPP `4.1.2`), completed M3 UX/WCAG/ATF pass (`P2-5` strings externalization + `StringAndTokenGuardTest`, `P2-6` `TimeFormatters.kt`, `P2-10` in-app `ExactAlarmBanner` rationale, `W12-3` clear search on collapse, `Shape.kt`, `values-night` splash background, `ThemeContrastTest`, `TypographyAndSurfaceTest`, `ScreenAccessibilityTest`).
+- **Wave 14:**
+  - **W12-1 closed:** Made `ReminderSchedulerImpl.scheduleReminder()` idempotent (cancels today's slots first via `AlarmBackend` seam) and added `ensureRemindersScheduled()` so `MainActivity` launch/rotation does not reshuffle already-scheduled reminders; `HomeViewModel.onExactAlarmPermissionGranted()` arms schedules immediately when permission is granted. Added 5 unit tests in `ReminderSchedulerImplTest`.
+  - **W12-2 closed:** Guarded `ReminderEditorViewModel.save()` against double-tap + wrapped persistence/scheduling in `try / catch(CancellationException) / catch / finally` emitting `EditorEvent.SaveFailed` and resetting `isSaving = false`; wired snackbar + `Reject` haptic in `ReminderEditorScreen`; added insert/update failure unit tests.
+  - **W12-4 closed:** Deduplicated `RandomTimeGenerator` small-window fallback (`findNearestUnusedMinute`) and added distinctness tests across seeds.
+  - **W12-5 closed:** Added `withTimeoutOrNull(8_000L)` guards to `ReminderAlarmReceiver`, `BootReceiver`, and `NotificationActionReceiver`.
+  - **W12-6 closed:** Added `@param:ApplicationContext` to `UserPreferencesDataStore` and `BundledQuotesLoader`; removed unused import in `HomeViewModel`.
+  - **Gradle `9.9.3`:** Upgraded wrapper with pinned SHA-256 (clears `AndroidGradlePluginVersion` lint warning).
+  - **Privacy Policy & Screenshots:** Added `docs/privacy.html` (GitHub Pages), wired accessible Privacy Policy row in `SettingsScreen` About card with `ActivityNotFoundException` fallback, and refreshed `screenshots/{home,editor,quotes,settings}.png` on `Pixel_10`.
+- **Verification:** `62/62` JVM unit tests PASS, `lintDebug` & `lintRelease` 0 errors, `5/5` `Pixel_10` (`emulator-5562`) instrumented/ATF tests PASS, R8-minified 16 KB aligned release APK (`4.2 MB`) smoke-tested on `Pixel_10` with zero crashes.
+
+## Next Phase (Planned for Later)
+
+- **CI/CD release pipeline & Google Play Console / Store presence:**
+  1. Generate upload keystore (`~/.config/android-cicd/keystores/key_randomReminders.p12`), back up to password manager + Dropbox, store password in macOS Keychain, and configure local `keystore.properties` (and GitHub WIF/secrets if desired).
+  2. Create app in Google Play Console (`com.happypuppy.simplerandomreminders`), complete App Content declarations (Privacy Policy URL `https://guyguy2.github.io/SimpleRandomReminders/privacy.html`, IARC, Target audience, Data Safety), prepare Play Store listing copy + feature graphic/icon/screenshots, and upload first signed AAB manually with Google-generated Play App Signing.
+  3. Enable ongoing releases via `/Users/guy/dev/android/cicd` local GPP/Rex pipeline (`apps.json` alias `randomreminders`).

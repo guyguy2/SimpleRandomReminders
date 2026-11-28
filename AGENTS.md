@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## Project
 
-Simple Random Reminders (internal name: Yapp) is a single-module Android app (`:app`, package `com.happypuppy.simplerandomreminders`) that delivers custom reminder messages at random times within user-configured time windows, frequencies, and active days, with color coding, yes/no notification action items, a curated quotes library, JSON backup/PDF export, and a Glance home screen widget. Stack: Kotlin `2.4.21`, Jetpack Compose (BOM `2026.11.01`) + Material 3, `core-splashscreen 1.2.0`, Room `2.8.5` (KSP), Hilt `2.60.1`, DataStore Preferences `1.3.0`, Navigation Compose `2.10.2` (type-safe with `kotlinx.serialization`), Glance `1.2.0`, AlarmManager. Fully offline — no network layer or internet permission. `minSdk 31`, `compileSdk 37.1` (AGP `9.5.3`), `targetSdk 36`, Gradle `9.9.2`, JVM 17. Source root: `app/src/main/java/com/happypuppy/simplerandomreminders`.
+Simple Random Reminders (internal name: Yapp) is a single-module Android app (`:app`, package `com.happypuppy.simplerandomreminders`) that delivers custom reminder messages at random times within user-configured time windows, frequencies, and active days, with color coding, yes/no notification action items, a curated quotes library, JSON backup/PDF export, and a Glance home screen widget. Stack: Kotlin `2.4.21`, Jetpack Compose (BOM `2026.11.01`) + Material 3, `core-splashscreen 1.2.0`, Room `2.8.5` (KSP), Hilt `2.60.1`, DataStore Preferences `1.3.0`, Navigation Compose `2.10.2` (type-safe with `kotlinx.serialization`), Glance `1.2.0`, AlarmManager. Fully offline — no network layer or internet permission. `minSdk 31`, `compileSdk 37.1` (AGP `9.5.3`), `targetSdk 36`, Gradle `9.9.3`, JVM 17. Source root: `app/src/main/java/com/happypuppy/simplerandomreminders`.
 
 ## Commands
 
@@ -61,8 +61,8 @@ Single-module MVVM + Repository pattern:
 
 ## Testing
 
-- **JVM unit tests (`app/src/test`, `./gradlew testDebugUnitTest`):** `HomeViewModelTest`, `ReminderEditorViewModelTest`, `SettingsViewModelTest`, `QuotesViewModelTest`, `RandomTimeGeneratorTest`, plus UX guard tests (`ThemeContrastTest`, `TypographyAndSurfaceTest`, `StringLiteralGuardTest`). Uses fakes under `app/src/test/.../fake/`, `MainDispatcherRule`, `kotlinx-coroutines-test`, and Turbine.
-- **Instrumented tests (`app/src/androidTest`):** Compose ATF (`ScreenAccessibilityTest`) and `ExampleInstrumentedTest`. Run on `Pixel_10` via `-s emulator-5562`.
+- **JVM unit tests (`app/src/test`, `./gradlew testDebugUnitTest` — 62 tests):** `HomeViewModelTest`, `ReminderEditorViewModelTest`, `SettingsViewModelTest`, `QuotesViewModelTest`, `RandomTimeGeneratorTest`, `ReminderSchedulerImplTest`, plus UX guard tests (`ThemeContrastTest`, `TypographyAndSurfaceTest`, `StringAndTokenGuardTest`). Uses fakes under `app/src/test/.../fake/`, `MainDispatcherRule`, `kotlinx-coroutines-test`, and Turbine.
+- **Instrumented tests (`app/src/androidTest` — 5 tests):** Compose ATF (`ScreenAccessibilityTest`) and `ExampleInstrumentedTest`. Run on `Pixel_10` via `-s emulator-5562`.
 
 ## Build, versioning and release
 
@@ -99,5 +99,8 @@ rex do /Users/guy/dev/android/cicd/rex/pipeline.lua app=randomreminders mode=ver
 
 ## Known gaps
 
-- Remaining technical backlog and wave history live in [`IMPROVEMENTS.md`](IMPROVEMENTS.md) and [`REMAINING_WORK.md`](REMAINING_WORK.md) (notably: `W12-1` idempotent alarm scheduling on launch, `W12-2` editor save `runCatching` error path, `W12-5` receiver timeout, `P2-10` exact-alarm rationale dialog).
-- Play Console new-app onboarding (upload keystore generation, Create app, privacy policy, App Content declarations, and first manual AAB upload with Google-generated Play App Signing) is still pending before first release.
+- **Planned for later — CI/CD release pipeline & Google Play Console / Store presence:**
+  - Generate upload keystore (`~/.config/android-cicd/keystores/key_randomReminders.p12`), store credentials in macOS Keychain + password manager + Dropbox backup, and configure local `keystore.properties` (plus optional GitHub WIF bindings/secrets if enabling Actions release workflows).
+  - Create app in Google Play Console (`com.happypuppy.simplerandomreminders`), complete App Content declarations (IARC, Target audience, Data Safety, Privacy Policy URL `https://guyguy2.github.io/SimpleRandomReminders/privacy.html`), prepare Play Store listing copy + feature graphic/icon/screenshots, and upload the first signed AAB manually with Google-generated Play App Signing.
+  - Wire subsequent updates through `/Users/guy/dev/android/cicd` local GPP/Rex pipeline (`apps.json` alias `randomreminders`).
+- Remaining optional P2/P3 engineering backlog and wave history live in [`IMPROVEMENTS.md`](IMPROVEMENTS.md) and [`REMAINING_WORK.md`](REMAINING_WORK.md).

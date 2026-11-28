@@ -389,12 +389,12 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 | P2-2 | ~~`UserPreferencesDataStore` has no interface~~ **DONE Wave 7** (`PreferencesDataSource`) | `data/preferences/UserPreferencesDataStore.kt` | S |
 | P2-3 | ~~Navigation side-effect via lambda in `save(onSuccess)`~~ **DONE Wave 12** (`2072cff`, `EditorEvent.Saved` channel) | `ReminderEditorViewModel.kt` | S |
 | P2-4 | ~~`searchExpanded` lost on config change~~ **DONE Wave 12** (`9d092d6`, `rememberSaveable`) | `HomeScreen.kt`, `QuotesScreen.kt` | S |
-| P2-5 | Hardcoded English strings in composables - extract to `strings.xml` | project-wide UI | M |
-| P2-6 | `formatMinutes` duplication - extract to shared utility | `TimeWindowPicker.kt:135`, `PdfExporter.kt:99` | S |
+| P2-5 | ~~Hardcoded English strings in composables - extract to `strings.xml`~~ **DONE Wave 13** (guarded by `StringAndTokenGuardTest`) | project-wide UI | M |
+| P2-6 | ~~`formatMinutes` duplication - extract to shared utility~~ **DONE Wave 13** (`util/TimeFormatters.kt`) | `TimeWindowPicker.kt`, `PdfExporter.kt` | S |
 | P2-7 | `activeDays` CSV parsing duplicated in 3 places - add Room TypeConverter | `EntityMappers.kt:17`, `ReminderEditorViewModel.kt:78`, `UserPreferencesDataStore.kt:47` | S |
 | P2-8 | ~~`DarkModePreference` in UI package referenced by data layer~~ **DONE Wave 12** (`9ff7249`) | `domain/model/DarkModePreference.kt` | S |
 | P2-9 | ~~`getParcelableExtra` deprecated API~~ **DONE Wave 12** (`37bc21d`, `IntentCompat`) | `ReminderEditorScreen.kt` | S |
-| P2-10 | `requestExactAlarmPermissionIfNeeded` skips rationale dialog - add explanation before redirecting to settings | `MainActivity.kt:73-78` | S |
+| P2-10 | ~~`requestExactAlarmPermissionIfNeeded` skips rationale dialog - add explanation before redirecting to settings~~ **DONE Wave 13** (in-app `ExactAlarmBanner` in `HomeScreen` with `LifecycleResumeEffect`) | `HomeScreen.kt` | S |
 | P2-11 | ~~`ReminderCard` switch missing accessibility description~~ **DONE Wave 12** (`5d0ead9`) | `ReminderCard.kt` | S |
 | P2-12 | ~~`ColorPickerRow` swatches missing `contentDescription`~~ **DONE Wave 12** (`5d0ead9`) | `ColorPickerRow.kt` | S |
 
@@ -411,13 +411,13 @@ result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::
 | P3-7 | Magic number defaults (540, 1260) duplicated in 4 places | multiple files | S |
 | P3-8 | `updateReminder` delete-all-then-insert loses action item completion history | `ReminderRepositoryImpl.kt:56-62` | M |
 
-### New in Wave 12 (found, not fixed)
+### Wave 12 Follow-Ups (all closed in Waves 13–14)
 
 | # | Issue | Location | Effort |
 |---|-------|----------|--------|
-| W12-1 | `rescheduleAllReminders()` on every `onCreate` reshuffles today's alarms and can leave more than `frequencyPerDay` alarms pending (old alarms at past-time indices are never cancelled) | `MainActivity.verifyScheduling`, `ReminderSchedulerImpl.scheduleReminder` | M |
-| W12-2 | `ReminderEditorViewModel.save()` has no failure path; `isSaving` sticks at `true` if the repository throws | `ReminderEditorViewModel.kt` | S |
-| W12-3 | Collapsing the search bar keeps the query filtering the list with no indicator | `HomeScreen.kt`, `QuotesScreen.kt` | S |
-| W12-4 | `RandomTimeGenerator` small-window fallback can emit duplicate minutes | `RandomTimeGenerator.kt` | S |
-| W12-5 | `ReminderAlarmReceiver` DB read has no timeout (`withTimeoutOrNull(10_000)`) | `ReminderAlarmReceiver.kt` | S |
-| W12-6 | Compiler warning: annotation target on `@ApplicationContext private val context` | `UserPreferencesDataStore.kt:30` | S |
+| W12-1 | ~~`rescheduleAllReminders()` on every `onCreate` reshuffles today's alarms and can leave more than `frequencyPerDay` alarms pending~~ **DONE Wave 14** (`scheduleReminder` cancels existing slots first; `MainActivity` & `HomeViewModel` call `ensureRemindersScheduled()`; covered by `ReminderSchedulerImplTest`) | `MainActivity.kt`, `ReminderSchedulerImpl.kt` | M |
+| W12-2 | ~~`ReminderEditorViewModel.save()` has no failure path; `isSaving` sticks at `true` if the repository throws~~ **DONE Wave 14** (`try/catch/finally` with `CancellationException` rethrow, `EditorEvent.SaveFailed`, snackbar + Reject haptic, unit tests) | `ReminderEditorViewModel.kt`, `ReminderEditorScreen.kt` | S |
+| W12-3 | ~~Collapsing the search bar keeps the query filtering the list with no indicator~~ **DONE Wave 13** (clears `searchQuery` on collapse in `HomeScreen` & `QuotesScreen`) | `HomeScreen.kt`, `QuotesScreen.kt` | S |
+| W12-4 | ~~`RandomTimeGenerator` small-window fallback can emit duplicate minutes~~ **DONE Wave 14** (selects nearest unused minute inside window; unit-tested across seeds) | `RandomTimeGenerator.kt` | S |
+| W12-5 | ~~`ReminderAlarmReceiver` DB read has no timeout~~ **DONE Wave 14** (`withTimeoutOrNull(8_000L)` in `ReminderAlarmReceiver`, `BootReceiver`, `NotificationActionReceiver`) | `notification/*Receiver.kt` | S |
+| W12-6 | ~~Compiler warning: annotation target on `@ApplicationContext private val context`~~ **DONE Wave 14** (`@param:ApplicationContext` on `UserPreferencesDataStore` & `BundledQuotesLoader`) | `UserPreferencesDataStore.kt`, `BundledQuotesLoader.kt` | S |
