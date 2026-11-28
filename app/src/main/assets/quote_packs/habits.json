@@ -1,0 +1,28 @@
+{
+  "id": "habits",
+  "name": "Habits & Focus",
+  "description": "Sharp check-ins for deep work, consistency, and intentional habits",
+  "emoji": "🎯",
+  "quotes": [
+    {"text": "We are what we repeatedly do. Excellence, then, is not an act, but a habit.", "author": "Will Durant"},
+    {"text": "Check in: are you working on the one thing that actually matters most right now?", "author": "Unknown"},
+    {"text": "Small daily improvements over time lead to stunning results.", "author": "Robin Sharma"},
+    {"text": "You do not rise to the level of your goals. You fall to the level of your systems.", "author": "James Clear"},
+    {"text": "Close the extra tabs and give your full attention to one task for the next 15 minutes.", "author": "Unknown"},
+    {"text": "Motivation gets you going, but discipline keeps you growing.", "author": "John C. Maxwell"},
+    {"text": "Every action you take is a vote for the type of person you wish to become.", "author": "James Clear"},
+    {"text": "Is what you're doing right now moving you toward the life you want?", "author": "Unknown"},
+    {"text": "Protect your attention like your most valuable resource — because it is.", "author": "Unknown"},
+    {"text": "Make good habits obvious and easy, and bad habits invisible and inconvenient.", "author": "Unknown"},
+    {"text": "Never miss twice. One off day is normal; showing up the next day builds the habit.", "author": "Unknown"},
+    {"text": "Put your phone face-down for the next 25 minutes and do one focused sprint.", "author": "Unknown"},
+    {"text": "Success is the sum of small efforts, repeated day in and day out.", "author": "Robert Collier"},
+    {"text": "Simplifying your next step removes 90% of procrastination.", "author": "Unknown"},
+    {"text": "Start the 2-minute version of the habit you've been putting off.", "author": "Unknown"},
+    {"text": "Clear your workspace for 60 seconds — outer order supports inner calm.", "author": "Unknown"},
+    {"text": "How we spend our days is, of course, how we spend our lives.", "author": "Annie Dillard"},
+    {"text": "Choose one priority to finish before checking messages again.", "author": "Unknown"},
+    {"text": "Chains of habit are too light to be felt until they are too heavy to be broken.", "author": "Warren Buffett"},
+    {"text": "Show up for five minutes. Starting is always the hardest part.", "author": "Unknown"}
+  ]
+}

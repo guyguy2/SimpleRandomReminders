@@ -28,9 +28,10 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,7 @@ import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.PresetCategory
 import com.happypuppy.simplerandomreminders.domain.model.ReminderPreset
 import com.happypuppy.simplerandomreminders.domain.model.ReminderPresets
+import com.happypuppy.simplerandomreminders.ui.components.ReminderIconBadge
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
 import com.happypuppy.simplerandomreminders.ui.theme.color
@@ -62,7 +64,10 @@ fun PresetsBottomSheet(
     onAddPreset: (ReminderPreset) -> Unit,
     onCustomizePreset: (ReminderPreset) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var selectedCategory by rememberSaveable { mutableStateOf<PresetCategory?>(null) }
     val presets = if (selectedCategory == null) {
         ReminderPresets.all
@@ -181,6 +186,14 @@ private fun PresetRowCard(
                     .height(52.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(preset.color.color),
+            )
+
+            Spacer(modifier = Modifier.width(AppSpacing.sm))
+
+            ReminderIconBadge(
+                color = preset.color,
+                iconEmoji = preset.iconEmoji,
+                isRotatingQuote = preset.isRotatingQuote,
             )
 
             Spacer(modifier = Modifier.width(AppSpacing.md))

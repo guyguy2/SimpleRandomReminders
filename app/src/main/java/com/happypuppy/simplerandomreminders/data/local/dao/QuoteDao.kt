@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.happypuppy.simplerandomreminders.data.local.entity.QuoteEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -24,6 +25,15 @@ interface QuoteDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(quotes: List<QuoteEntity>)
+
+    @Query("DELETE FROM quotes")
+    suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(quotes: List<QuoteEntity>) {
+        deleteAll()
+        insertAll(quotes)
+    }
 
     @Query("SELECT COUNT(*) FROM quotes")
     suspend fun count(): Int

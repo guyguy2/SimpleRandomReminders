@@ -21,5 +21,6 @@ interface PreferencesDataSource {
     suspend fun updateDynamicColor(value: Boolean)
     suspend fun updateDarkMode(value: DarkModePreference)
     suspend fun setQuotesSeeded()
+    suspend fun setQuotesPackVersion(version: Int)
     suspend fun setStartersSeeded()
 }

@@ -2,20 +2,33 @@ package com.happypuppy.simplerandomreminders.fake
 
 import com.happypuppy.simplerandomreminders.data.quotes.BundledQuotesLoader
 import com.happypuppy.simplerandomreminders.domain.model.Quote
+import com.happypuppy.simplerandomreminders.domain.model.QuotePack
 
 /**
- * Fixed-list fake of [BundledQuotesLoader]. Counts [loadBundledQuotes] calls so seed-once
- * behaviour can be asserted without reading `res/raw/quotes`.
+ * Fixed-list fake of [BundledQuotesLoader]. Supports supplying either raw [quotes] (auto-grouped
+ * into synthetic [QuotePack]s by category) or explicit [packs], and tracks load calls.
  */
 class FakeBundledQuotesLoader(
-    private val quotes: List<Quote> = emptyList(),
+    quotes: List<Quote> = emptyList(),
+    packs: List<QuotePack>? = null,
+    override val packVersion: Int = BundledQuotesLoader.CURRENT_PACK_VERSION,
 ) : BundledQuotesLoader {
+
+    private val resolvedPacks: List<QuotePack> = packs ?: quotes.groupBy { it.category }.map { (category, list) ->
+        QuotePack(
+            id = category,
+            name = category.replaceFirstChar { it.uppercase() },
+            description = "$category quotes",
+            emoji = "\u2728",
+            quotes = list,
+        )
+    }
 
     var loadCount: Int = 0
         private set
 
-    override fun loadBundledQuotes(): List<Quote> {
+    override suspend fun loadQuotePacks(): List<QuotePack> {
         loadCount++
-        return quotes
+        return resolvedPacks
     }
 }

@@ -9,6 +9,7 @@ interface QuoteRepository {
     fun getCategories(): Flow<List<String>>
     fun searchQuotes(query: String): Flow<List<Quote>>
     suspend fun seedQuotes(quotes: List<Quote>)
+    suspend fun replaceQuotes(quotes: List<Quote>)
     suspend fun getQuoteCount(): Int
     suspend fun getRandomQuote(category: String? = null): Quote?
 }

@@ -1,0 +1,28 @@
+{
+  "id": "health",
+  "name": "Health & Fitness",
+  "description": "Hydration, posture, movement, and energy reminders",
+  "emoji": "💪",
+  "quotes": [
+    {"text": "Take care of your body. It's the only place you have to live.", "author": "Jim Rohn"},
+    {"text": "Movement is a medicine for creating change in a person's physical, emotional, and mental states.", "author": "Carol Welch"},
+    {"text": "Time to drink a full glass of water. Your body and focus will thank you.", "author": "Unknown"},
+    {"text": "Stand up and stretch for 60 seconds. Your back deserves a break.", "author": "Unknown"},
+    {"text": "Have you moved your body today? Even a 10-minute walk counts.", "author": "Unknown"},
+    {"text": "How is your posture right now? Sit tall, open your chest, and relax your neck.", "author": "Unknown"},
+    {"text": "Fresh air and daylight can reset your whole mood. Step outside for two minutes.", "author": "Unknown"},
+    {"text": "Sleep is the best meditation.", "author": "Dalai Lama"},
+    {"text": "A healthy outside starts from the inside.", "author": "Robert Urich"},
+    {"text": "Physical fitness is the first requisite of happiness.", "author": "Joseph Pilates"},
+    {"text": "The groundwork of all happiness is health.", "author": "Leigh Hunt"},
+    {"text": "Your body hears everything your mind says.", "author": "Naomi Judd"},
+    {"text": "Look away from the screen for 20 seconds at something 20 feet away.", "author": "Unknown"},
+    {"text": "Consistency beats intensity — a short workout today beats a skipped perfect workout.", "author": "Unknown"},
+    {"text": "Fuel your body with something nourishing today.", "author": "Unknown"},
+    {"text": "Rest when you need to. Recovery is part of training.", "author": "Unknown"},
+    {"text": "Take the stairs or do 10 quick squats right now to wake up your energy.", "author": "Unknown"},
+    {"text": "The first wealth is health.", "author": "Ralph Waldo Emerson"},
+    {"text": "Your health is an investment, not an expense.", "author": "Unknown"},
+    {"text": "Strength grows in the moments you choose to show up anyway.", "author": "Unknown"}
+  ]
+}

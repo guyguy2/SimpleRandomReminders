@@ -46,11 +46,12 @@ class ReminderNotificationManager @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val displayTitle = if (reminder.isRotatingQuote && reminder.message.isNotBlank()) {
+        val baseTitle = if (reminder.isRotatingQuote && reminder.message.isNotBlank()) {
             reminder.message
         } else {
             context.getString(R.string.app_name)
         }
+        val displayTitle = formatNotificationTitle(baseTitle, reminder.iconEmoji)
         val displayBody = resolvedMessage?.takeIf { it.isNotBlank() } ?: reminder.message
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -107,7 +108,12 @@ class ReminderNotificationManager @Inject constructor(
         notificationManager.notify(reminder.id.toInt(), builder.build())
     }
 
-    override fun showPreviewNotification(message: String, soundUri: String?) {
+    override fun showPreviewNotification(
+        message: String,
+        soundUri: String?,
+        title: String?,
+        iconEmoji: String?,
+    ) {
         val tapIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -118,10 +124,12 @@ class ReminderNotificationManager @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val baseTitle = title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.app_name)
+        val displayTitle = formatNotificationTitle(baseTitle, iconEmoji)
         val resolvedText = message.ifBlank { context.getString(R.string.notification_preview_fallback) }
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.app_name))
+            .setContentTitle(displayTitle)
             .setContentText(resolvedText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(resolvedText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -136,5 +144,10 @@ class ReminderNotificationManager @Inject constructor(
     companion object {
         const val CHANNEL_ID = "reminder_channel"
         private const val PREVIEW_NOTIFICATION_ID = -1
+
+        fun formatNotificationTitle(baseTitle: String, iconEmoji: String?): String {
+            val emoji = iconEmoji?.trim().orEmpty()
+            return if (emoji.isNotEmpty()) "$emoji $baseTitle" else baseTitle
+        }
     }
 }

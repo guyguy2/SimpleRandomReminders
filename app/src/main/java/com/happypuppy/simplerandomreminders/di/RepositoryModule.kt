@@ -2,8 +2,8 @@ package com.happypuppy.simplerandomreminders.di
 
 import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferencesDataStore
+import com.happypuppy.simplerandomreminders.data.quotes.AssetBundledQuotesLoader
 import com.happypuppy.simplerandomreminders.data.quotes.BundledQuotesLoader
-import com.happypuppy.simplerandomreminders.data.quotes.RawResourceBundledQuotesLoader
 import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.data.repository.QuoteRepositoryImpl
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
@@ -57,6 +57,6 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindBundledQuotesLoader(
-        impl: RawResourceBundledQuotesLoader,
+        impl: AssetBundledQuotesLoader,
     ): BundledQuotesLoader
 }

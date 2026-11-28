@@ -21,6 +21,7 @@ fun ReminderEntity.toDomain(actionItems: List<ActionItem> = emptyList()) = Remin
     notificationSoundUri = notificationSoundUri,
     actionItems = actionItems,
     quoteCategory = quoteCategory,
+    iconEmoji = iconEmoji,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
@@ -36,6 +37,7 @@ fun Reminder.toEntity() = ReminderEntity(
     activeDays = activeDays.map { it.value }.sorted().joinToString(","),
     notificationSoundUri = notificationSoundUri,
     quoteCategory = quoteCategory,
+    iconEmoji = iconEmoji,
     createdAt = createdAt,
     updatedAt = updatedAt,
 )

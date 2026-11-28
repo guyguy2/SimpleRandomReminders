@@ -6,13 +6,14 @@ import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
  * Resolves the notification body for a [Reminder]. Static reminders return [Reminder.message]
  * unchanged; rotating-quote reminders pull a fresh random quote from the bundled library
- * (seeding Room on demand if the user has not opened the Quotes screen yet).
+ * (seeding or refreshing Room on demand whenever bundled quote packs are newer).
  */
 @Singleton
 class QuoteMessageResolver @Inject constructor(
@@ -32,11 +33,13 @@ class QuoteMessageResolver @Inject constructor(
     ): String {
         if (quoteCategory.isNullOrBlank()) return fallbackMessage
 
-        if (quoteRepository.getQuoteCount() == 0) {
+        val prefs = preferencesDataStore.preferences.first()
+        val targetVersion = bundledQuotesLoader.packVersion
+        if (prefs.quotesPackVersion < targetVersion || quoteRepository.getQuoteCount() == 0) {
             val bundled = bundledQuotesLoader.loadBundledQuotes()
             if (bundled.isNotEmpty()) {
-                quoteRepository.seedQuotes(bundled)
-                preferencesDataStore.setQuotesSeeded()
+                quoteRepository.replaceQuotes(bundled)
+                preferencesDataStore.setQuotesPackVersion(targetVersion)
             }
         }
 

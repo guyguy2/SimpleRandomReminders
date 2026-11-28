@@ -8,11 +8,26 @@ import com.happypuppy.simplerandomreminders.notification.NotificationPreviewer
  */
 class FakeNotificationPreviewer : NotificationPreviewer {
 
-    data class PreviewCall(val message: String, val soundUri: String?)
+    data class PreviewCall(
+        val message: String,
+        val soundUri: String?,
+        val title: String? = null,
+        val iconEmoji: String? = null,
+    )
 
     val previews = mutableListOf<PreviewCall>()
 
-    override fun showPreviewNotification(message: String, soundUri: String?) {
-        previews += PreviewCall(message, soundUri)
+    override fun showPreviewNotification(
+        message: String,
+        soundUri: String?,
+        title: String?,
+        iconEmoji: String?,
+    ) {
+        previews += PreviewCall(
+            message = message,
+            soundUri = soundUri,
+            title = title,
+            iconEmoji = iconEmoji,
+        )
     }
 }

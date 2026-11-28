@@ -26,14 +26,19 @@ class QuoteRepositoryImpl @Inject constructor(
         quoteDao.search(query).map { entities -> entities.map { it.toDomain() } }
 
     override suspend fun seedQuotes(quotes: List<Quote>) {
-        val entities = quotes.map { quote ->
-            QuoteEntity(
-                text = quote.text,
-                author = quote.author,
-                category = quote.category,
-            )
-        }
-        quoteDao.insertAll(entities)
+        quoteDao.insertAll(quotes.toEntities())
+    }
+
+    override suspend fun replaceQuotes(quotes: List<Quote>) {
+        quoteDao.replaceAll(quotes.toEntities())
+    }
+
+    private fun List<Quote>.toEntities(): List<QuoteEntity> = map { quote ->
+        QuoteEntity(
+            text = quote.text,
+            author = quote.author,
+            category = quote.category,
+        )
     }
 
     override suspend fun getQuoteCount(): Int = quoteDao.count()

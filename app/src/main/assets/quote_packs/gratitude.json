@@ -1,0 +1,28 @@
+{
+  "id": "gratitude",
+  "name": "Gratitude",
+  "description": "Appreciation prompts to notice the good already in your life",
+  "emoji": "🙏",
+  "quotes": [
+    {"text": "Gratitude turns what we have into enough.", "author": "Melody Beattie"},
+    {"text": "Appreciation is a wonderful thing. It makes what is excellent in others belong to us as well.", "author": "Voltaire"},
+    {"text": "Pause and name one small thing that went well today.", "author": "Unknown"},
+    {"text": "It is not joy that makes us grateful; it is gratitude that makes us joyful.", "author": "David Steindl-Rast"},
+    {"text": "Think of someone who helped you recently — consider sending them a quick thank-you.", "author": "Unknown"},
+    {"text": "When we focus on our gratitude, the tide of disappointment goes out and the tide of love rushes in.", "author": "Kristin Armstrong"},
+    {"text": "Enjoy the little things, for one day you may look back and realize they were the big things.", "author": "Robert Brault"},
+    {"text": "Acknowledging the good that you already have in your life is the foundation for all abundance.", "author": "Eckhart Tolle"},
+    {"text": "Gratitude is the healthiest of all human emotions.", "author": "Zig Ziglar"},
+    {"text": "What is one comfort you're enjoying right now that you usually take for granted?", "author": "Unknown"},
+    {"text": "Silent gratitude isn't very much to anyone.", "author": "Gertrude Stein"},
+    {"text": "No duty is more urgent than giving thanks.", "author": "James Allen"},
+    {"text": "Be thankful for what you have; you'll end up having more.", "author": "Oprah Winfrey"},
+    {"text": "Gratitude unlocks the fullness of life.", "author": "Melody Beattie"},
+    {"text": "Count your rainbows, not your thunderstorms.", "author": "Alyssa Knight"},
+    {"text": "In ordinary life, we hardly realize that we receive a great deal more than we give.", "author": "Dietrich Bonhoeffer"},
+    {"text": "Name three tiny wins from this week — none of them are too small.", "author": "Unknown"},
+    {"text": "Gratitude is a quality similar to electricity: it must be produced and discharged and used up in order to exist at all.", "author": "William Faulkner"},
+    {"text": "Reflect upon your present blessings, of which every person has plenty.", "author": "Charles Dickens"},
+    {"text": "Wear gratitude like a cloak and it will feed every corner of your life.", "author": "Rumi"}
+  ]
+}

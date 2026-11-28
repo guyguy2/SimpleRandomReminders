@@ -1,44 +1,80 @@
 package com.happypuppy.simplerandomreminders.data.quotes
 
-import android.content.Context
-import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.Quote
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.happypuppy.simplerandomreminders.domain.model.QuotePack
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
- * Loads the bundled motivational-quotes JSON shipped in `res/raw/quotes`. Extracted so
- * [com.happypuppy.simplerandomreminders.ui.screen.quotes.QuotesViewModel] can be unit-tested
- * without an Android [Context] or raw resource.
+ * Loads the bundled on-device quote packs shipped under `assets/quote_packs/`. Extracted so
+ * ViewModels and [com.happypuppy.simplerandomreminders.domain.quotes.QuoteMessageResolver]
+ * can be unit-tested without an Android [android.content.Context] or AssetManager.
  *
- * Concrete implementation: [RawResourceBundledQuotesLoader].
+ * Concrete implementation: [AssetBundledQuotesLoader].
  */
 interface BundledQuotesLoader {
-    fun loadBundledQuotes(): List<Quote>
+    val packVersion: Int
+        get() = CURRENT_PACK_VERSION
+
+    suspend fun loadQuotePacks(): List<QuotePack>
+
+    suspend fun loadBundledQuotes(): List<Quote> = loadQuotePacks().flatMap { it.quotes }
+
+    companion object {
+        /** Bump whenever bundled quote pack JSON files under assets/quote_packs change so existing installs refresh. */
+        const val CURRENT_PACK_VERSION = 2
+        const val ASSET_DIR = "quote_packs"
+    }
 }
 
 @Serializable
-private data class QuoteJson(
+private data class QuoteEntryJson(
     val text: String,
     val author: String,
-    val category: String,
 )
 
-@Singleton
-class RawResourceBundledQuotesLoader @Inject constructor(
-    @param:ApplicationContext private val context: Context,
-) : BundledQuotesLoader {
+@Serializable
+private data class QuotePackJson(
+    val id: String,
+    val name: String,
+    val description: String,
+    val emoji: String,
+    val quotes: List<QuoteEntryJson>,
+)
 
-    override fun loadBundledQuotes(): List<Quote> {
-        val jsonString = context.resources.openRawResource(R.raw.quotes)
-            .bufferedReader()
-            .readText()
-        val quoteJsonList = Json.decodeFromString<List<QuoteJson>>(jsonString)
-        return quoteJsonList.map {
-            Quote(text = it.text, author = it.author, category = it.category)
-        }
+/**
+ * Pure Kotlin JSON parser for on-device quote pack files in assets/quote_packs.
+ */
+object QuotePackParser {
+    private val json = Json {
+        ignoreUnknownKeys = true
+    }
+
+    fun parse(jsonString: String): QuotePack {
+        val pack = json.decodeFromString<QuotePackJson>(jsonString)
+        return QuotePack(
+            id = pack.id,
+            name = pack.name,
+            description = pack.description,
+            emoji = pack.emoji,
+            quotes = pack.quotes.map { entry ->
+                Quote(
+                    text = entry.text,
+                    author = entry.author,
+                    category = pack.id,
+                )
+            },
+        )
+    }
+
+    fun sortPacks(packs: List<QuotePack>): List<QuotePack> {
+        val order = QuotePoolCategory.entries
+        return packs.sortedWith(
+            compareBy<QuotePack>(
+                { pack -> order.indexOf(pack.id).let { idx -> if (idx >= 0) idx else Int.MAX_VALUE } },
+                { pack -> pack.name },
+            ),
+        )
     }
 }

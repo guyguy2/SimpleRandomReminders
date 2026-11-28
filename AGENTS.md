@@ -47,22 +47,22 @@ Follow workspace skills `android-ux-design` (Material 3 tokens, typography, tona
 
 Single-module MVVM + Repository pattern:
 - **Entry point (`MainActivity.kt`, `YappApplication.kt`):** `@HiltAndroidApp` application and `@AndroidEntryPoint` activity using `core-splashscreen`, edge-to-edge system bar polarity synced with active theme, first-frame preferences load hold, notification channel creation, and scheduling check.
-- **Domain (`domain/`):** Pure Kotlin models (`Reminder`, `ActionItem`, `Quote`, `ReminderColor`, `SortMode`, `DarkModePreference`) and scheduling (`RandomTimeGenerator`, `ReminderScheduler`, `ReminderSchedulerImpl`).
-- **Data (`data/`):** Room database (`YappDatabase` v1 with exported schema under `app/schemas/`, entities, `ReminderWithActions` `@Relation`, DAOs), DataStore preferences (`PreferencesDataSource` / `UserPreferencesDataStore`), `BundledQuotesLoader`, and repository implementations (`ReminderRepositoryImpl`, `QuoteRepositoryImpl`).
+- **Domain (`domain/`):** Pure Kotlin models (`Reminder`, `ActionItem`, `Quote`, `QuotePack`, `QuotePoolCategory`, `ReminderPreset`, `ReminderPresets`, `ReminderColor`, `SortMode`, `DarkModePreference`), `QuoteMessageResolver`, and scheduling (`RandomTimeGenerator`, `ReminderScheduler`, `ReminderSchedulerImpl`).
+- **Data (`data/`):** Room database (`YappDatabase` v3 with `MIGRATION_1_2` + `MIGRATION_2_3` and exported schemas `1.json`–`3.json` under `app/schemas/`, entities, `ReminderWithActions` `@Relation`, DAOs), DataStore preferences (`PreferencesDataSource` / `UserPreferencesDataStore` with versioned `quotesPackVersion`), `BundledQuotesLoader` / `AssetBundledQuotesLoader` (loading 7 on-device JSON quote packs / 145 quotes from `assets/quote_packs/`), and repository implementations (`ReminderRepositoryImpl`, `QuoteRepositoryImpl`).
 - **DI (`di/`):** Hilt modules (`AppModule`, `RepositoryModule`).
-- **Notification (`notification/`):** `ReminderAlarmReceiver`, `BootReceiver`, `NotificationActionReceiver` (structured `goAsync()` + `SupervisorJob` scopes), `ReminderNotificationManager` (`NotificationPreviewer`).
+- **Notification (`notification/`):** `ReminderAlarmReceiver`, `BootReceiver`, `NotificationActionReceiver` (structured `goAsync()` + `SupervisorJob` scopes), `ReminderNotificationManager` (`NotificationPreviewer`, emoji-prefixed notification titles).
 - **Widget (`widget/`):** Glance home screen widget (`ReminderWidget`, `ReminderWidgetReceiver`, `WidgetEntryPoint`).
-- **Utilities (`util/`):** `PdfExporter`, `JsonBackupManager`, `ReminderBackupExporter`.
+- **Utilities (`util/`):** `PdfExporter`, `JsonBackupManager`, `ReminderBackupExporter`, `EmojiUtils` (`isSingleGrapheme`).
 - **UI (`ui/`):**
   - `navigation/`: `YappNavGraph` with type-safe `@Serializable` `YappRoute` (`Home`, `Editor`, `Settings`, `Quotes`).
-  - `screen/home/`, `screen/editor/`, `screen/quotes/`, `screen/settings/`: ViewModels, screens, and screen components.
-  - `components/`: `YappTopBar`, `ConfirmationDialog`.
+  - `screen/home/`, `screen/editor/`, `screen/quotes/`, `screen/settings/`: ViewModels, screens, and screen components (including `PresetsBottomSheet`, `EmojiIconPicker`).
+  - `components/`: `YappTopBar`, `ConfirmationDialog`, `ReminderIconBadge`.
   - `theme/`: `Color.kt`, `Theme.kt` (`SimpleRandomRemindersTheme`), `Type.kt`, `Shape.kt`, `ReminderColorExt.kt`.
 
 ## Testing
 
-- **JVM unit tests (`app/src/test`, `./gradlew testDebugUnitTest` — 62 tests):** `HomeViewModelTest`, `ReminderEditorViewModelTest`, `SettingsViewModelTest`, `QuotesViewModelTest`, `RandomTimeGeneratorTest`, `ReminderSchedulerImplTest`, plus UX guard tests (`ThemeContrastTest`, `TypographyAndSurfaceTest`, `StringAndTokenGuardTest`). Uses fakes under `app/src/test/.../fake/`, `MainDispatcherRule`, `kotlinx-coroutines-test`, and Turbine.
-- **Instrumented tests (`app/src/androidTest` — 5 tests):** Compose ATF (`ScreenAccessibilityTest`) and `ExampleInstrumentedTest`. Run on `Pixel_10` via `-s emulator-5562`.
+- **JVM unit tests (`app/src/test`, `./gradlew testDebugUnitTest` — 86 tests):** `HomeViewModelTest`, `ReminderEditorViewModelTest`, `SettingsViewModelTest`, `QuotesViewModelTest`, `RandomTimeGeneratorTest`, `ReminderSchedulerImplTest`, `ReminderPresetsTest`, `QuoteMessageResolverTest`, `BundledQuotesLoaderTest`, `EmojiUtilsTest`, `ReminderNotificationManagerTest`, plus UX guard tests (`ThemeContrastTest`, `TypographyAndSurfaceTest`, `StringAndTokenGuardTest`). Uses fakes under `app/src/test/.../fake/`, `MainDispatcherRule`, `kotlinx-coroutines-test`, and Turbine.
+- **Instrumented tests (`app/src/androidTest` — 7 tests):** Compose ATF (`ScreenAccessibilityTest` covering Home, Editor + EmojiIconPicker, Quotes + 1-tap rotating pack flow, Presets sheet, Settings) and `ExampleInstrumentedTest`. Run on `Pixel_10` via `-s emulator-5562`.
 
 ## Build, versioning and release
 

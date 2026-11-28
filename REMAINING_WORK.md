@@ -175,6 +175,19 @@
   - **Privacy Policy & Screenshots:** Added `docs/privacy.html` (GitHub Pages), wired accessible Privacy Policy row in `SettingsScreen` About card with `ActivityNotFoundException` fallback, and refreshed `screenshots/{home,editor,quotes,settings}.png` on `Pixel_10`.
 - **Verification:** `62/62` JVM unit tests PASS, `lintDebug` & `lintRelease` 0 errors, `5/5` `Pixel_10` (`emulator-5562`) instrumented/ATF tests PASS, R8-minified 16 KB aligned release APK (`4.2 MB`) smoke-tested on `Pixel_10` with zero crashes.
 
+## Session 2026-11-28 - Wave 15 (Emoji Icons, 7 Bundled JSON Quote Packs & Presets Polish)
+
+- **Optional Emoji Icons (Room v2 → v3):**
+  - Added nullable `iconEmoji: String? = null` to `Reminder`, `ReminderEntity`, `EntityMappers`, `ReminderBackup` (`JsonBackupManager`, validated with `isSingleGrapheme` on import), `ReminderPreset` (fitting emojis across all 10 presets), and Room `YappDatabase` v3 with explicit `MIGRATION_2_3` + committed `app/schemas/.../3.json`.
+  - Built accessible `EmojiIconPicker` (`ui/screen/editor/components/EmojiIconPicker.kt`) with live tinted `ReminderIconBadge` preview, single-grapheme `OutlinedTextField` + Clear button, and 12 curated `>= 48.dp` 1-tap emoji chips (all strings in `res/values/strings.xml`, `defaultMinSize` safe for `2.0x` font scale).
+  - Rendered tinted `ReminderIconBadge` on `ReminderCard` and `PresetsBottomSheet` (with high-contrast `onSurface`/`onSurfaceVariant` fallback `AutoAwesome`/`Notifications` icon when unset) and prepended `iconEmoji` to notification titles in `ReminderNotificationManager` (`formatNotificationTitle`).
+- **7 Bundled On-Device JSON Quote Packs (`assets/quote_packs/*.json`, 145 quotes):**
+  - Replaced legacy `res/raw/quotes.json` with `AssetBundledQuotesLoader` + pure `QuotePackParser` (off-main-thread `Dispatchers.IO` + `Mutex` cache) exposing `QuotePack` metadata and 145 flattened quotes across 7 packs (`motivation`, `positivity`, `mindfulness`, `health`, `gratitude`, `stoic`, `habits`).
+  - Added versioned quote-pack seeding (`quotesPackVersion` in DataStore + atomic `@Transaction QuoteDao.replaceAll` / `QuoteRepository.replaceQuotes`) so existing installs automatically refresh from v1 to all 7 packs.
+  - Expanded `QuotePoolCategory` to all 8 pools, updated `Positive Message` starter to rotate from `positivity`, added `Stoic Wisdom` and `Habits & Focus` presets (10 presets total), and added a 1-tap `"Use pack as rotating reminder"` banner CTA in `QuotesScreen`.
+- **Material 3 deprecation fix:** Replaced deprecated `rememberModalBottomSheetState` in `PresetsBottomSheet.kt` with `rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))` (zero compiler warnings).
+- **Verification:** `86/86` JVM unit tests PASS (including `EmojiUtilsTest`, `BundledQuotesLoaderTest`, `ReminderNotificationManagerTest`, expanded `ReminderPresetsTest`, `QuoteMessageResolverTest`, `QuotesViewModelTest`, `ReminderEditorViewModelTest`), `lintDebug` & `lintRelease` 0 errors, `7/7` `Pixel_10` (`emulator-5562`) Compose ATF/instrumented tests PASS, R8-minified release APK (`4.4 MB`) cold-launch smoke-tested on `Pixel_10` with zero crashes, and refreshed `screenshots/{home,editor,quotes,settings}.png`.
+
 ## Next Phase (Planned for Later)
 
 - **CI/CD pipeline (DONE 2026-11-28):** Upload keystore `~/.config/android-cicd/keystores/key_randomReminders.p12` (PKCS12, RSA 4096, alias `upload`, cert SHA-256 `D5:B1:06:A3:EB:44:36:18:B1:2D:3C:68:50:F9:DF:21:A9:A7:E6:35:DD:A5:2B:2A:6E:BE:90:E1:E8:6B:56:46`), macOS Keychain, git-ignored `keystore.properties`, Dropbox backup, GitHub secrets/vars + protected `production` Environment + GCP WIF IAM bindings, and verified signed `1.0.0 (1)` AAB (`gplay preflight` 0 errors, 4/4 16 KB `.so` aligned, archived at `~/.local/share/android-cicd/artifacts/com.happypuppy.simplerandomreminders/1/app-release.aab`).

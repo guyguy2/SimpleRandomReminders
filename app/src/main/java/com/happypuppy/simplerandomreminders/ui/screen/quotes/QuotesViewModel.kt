@@ -6,6 +6,7 @@ import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSour
 import com.happypuppy.simplerandomreminders.data.quotes.BundledQuotesLoader
 import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.domain.model.Quote
+import com.happypuppy.simplerandomreminders.domain.model.QuotePack
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,9 +22,13 @@ import javax.inject.Inject
 data class QuotesUiState(
     val quotes: List<Quote> = emptyList(),
     val categories: List<String> = emptyList(),
+    val packs: List<QuotePack> = emptyList(),
     val selectedCategory: String? = null,
     val searchQuery: String = "",
-)
+) {
+    val selectedPack: QuotePack?
+        get() = selectedCategory?.let { id -> packs.firstOrNull { it.id == id } }
+}
 
 @HiltViewModel
 class QuotesViewModel @Inject constructor(
@@ -34,9 +39,10 @@ class QuotesViewModel @Inject constructor(
 
     private val selectedCategory = MutableStateFlow<String?>(null)
     private val searchQuery = MutableStateFlow("")
+    private val packs = MutableStateFlow<List<QuotePack>>(emptyList())
 
     init {
-        seedQuotesIfNeeded()
+        loadPacksAndSyncQuotes()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -55,12 +61,14 @@ class QuotesViewModel @Inject constructor(
     val uiState: StateFlow<QuotesUiState> = combine(
         quotes,
         categories,
+        packs,
         selectedCategory,
         searchQuery,
-    ) { quoteList, categoryList, category, query ->
+    ) { quoteList, categoryList, packList, category, query ->
         QuotesUiState(
             quotes = quoteList,
             categories = categoryList,
+            packs = packList,
             selectedCategory = category,
             searchQuery = query,
         )
@@ -74,12 +82,18 @@ class QuotesViewModel @Inject constructor(
         searchQuery.value = query
     }
 
-    private fun seedQuotesIfNeeded() {
+    private fun loadPacksAndSyncQuotes() {
         viewModelScope.launch {
+            val loadedPacks = bundledQuotesLoader.loadQuotePacks()
+            packs.value = loadedPacks
             val prefs = preferencesDataStore.preferences.first()
-            if (!prefs.quotesSeeded) {
-                quoteRepository.seedQuotes(bundledQuotesLoader.loadBundledQuotes())
-                preferencesDataStore.setQuotesSeeded()
+            val targetVersion = bundledQuotesLoader.packVersion
+            if (prefs.quotesPackVersion < targetVersion || quoteRepository.getQuoteCount() == 0) {
+                val bundled = loadedPacks.flatMap { it.quotes }
+                if (bundled.isNotEmpty()) {
+                    quoteRepository.replaceQuotes(bundled)
+                    preferencesDataStore.setQuotesPackVersion(targetVersion)
+                }
             }
         }
     }

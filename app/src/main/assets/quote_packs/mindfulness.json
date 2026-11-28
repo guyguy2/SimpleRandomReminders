@@ -1,0 +1,28 @@
+{
+  "id": "mindfulness",
+  "name": "Mindfulness & Calm",
+  "description": "Gentle pauses to breathe, ground yourself, and return to the present",
+  "emoji": "🌿",
+  "quotes": [
+    {"text": "The present moment is filled with joy and happiness. If you are attentive, you will see it.", "author": "Thich Nhat Hanh"},
+    {"text": "Feelings come and go like clouds in a windy sky. Conscious breathing is my anchor.", "author": "Thich Nhat Hanh"},
+    {"text": "Be where you are, not where you think you should be.", "author": "Unknown"},
+    {"text": "Peace comes from within. Do not seek it without.", "author": "Buddha"},
+    {"text": "Almost everything will work again if you unplug it for a few minutes, including you.", "author": "Anne Lamott"},
+    {"text": "Breathe. Let go. Remind yourself that this very moment is the only one you know you have for sure.", "author": "Oprah Winfrey"},
+    {"text": "The best way to capture moments is to pay attention.", "author": "Jon Kabat-Zinn"},
+    {"text": "The greatest weapon against stress is our ability to choose one thought over another.", "author": "William James"},
+    {"text": "Quiet the mind, and the soul will speak.", "author": "Ma Jaya Sati Bhagavati"},
+    {"text": "Smile, breathe, and go slowly.", "author": "Thich Nhat Hanh"},
+    {"text": "You can't stop the waves, but you can learn to surf.", "author": "Jon Kabat-Zinn"},
+    {"text": "Life is available only in the present moment.", "author": "Thich Nhat Hanh"},
+    {"text": "Wherever you are, be there totally.", "author": "Eckhart Tolle"},
+    {"text": "Between stimulus and response there is a space. In that space is our power to choose our response.", "author": "Viktor Frankl"},
+    {"text": "Nature does not hurry, yet everything is accomplished.", "author": "Lao Tzu"},
+    {"text": "Unclench your jaw, drop your shoulders, and take three slow breaths.", "author": "Unknown"},
+    {"text": "Notice five things you can see right now. Come back to the room.", "author": "Unknown"},
+    {"text": "Slow down. What feels urgent is rarely as urgent as it seems.", "author": "Unknown"},
+    {"text": "Stillness is where clarity lives.", "author": "Unknown"},
+    {"text": "When you realize nothing is lacking, the whole world belongs to you.", "author": "Lao Tzu"}
+  ]
+}

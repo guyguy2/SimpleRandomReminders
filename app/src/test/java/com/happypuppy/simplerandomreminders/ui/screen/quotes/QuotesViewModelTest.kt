@@ -2,7 +2,9 @@ package com.happypuppy.simplerandomreminders.ui.screen.quotes
 
 import app.cash.turbine.test
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
+import com.happypuppy.simplerandomreminders.data.quotes.BundledQuotesLoader
 import com.happypuppy.simplerandomreminders.domain.model.Quote
+import com.happypuppy.simplerandomreminders.domain.model.QuotePack
 import com.happypuppy.simplerandomreminders.fake.FakeBundledQuotesLoader
 import com.happypuppy.simplerandomreminders.fake.FakePreferencesDataSource
 import com.happypuppy.simplerandomreminders.fake.FakeQuoteRepository
@@ -33,7 +35,10 @@ class QuotesViewModelTest {
 
     private fun viewModel(
         prefs: FakePreferencesDataSource = FakePreferencesDataSource(
-            UserPreferences(quotesSeeded = true),
+            UserPreferences(
+                quotesSeeded = true,
+                quotesPackVersion = BundledQuotesLoader.CURRENT_PACK_VERSION,
+            ),
         ),
         loader: FakeBundledQuotesLoader = FakeBundledQuotesLoader(),
     ) = QuotesViewModel(
@@ -64,20 +69,24 @@ class QuotesViewModelTest {
     }
 
     @Test
-    fun `onCategorySelected filters quotes to that category`() = runTest {
-        repo.seed(
-            listOf(
-                quote(1, category = "Kindness"),
-                quote(2, category = "Motivation"),
-                quote(3, category = "Kindness"),
+    fun `onCategorySelected filters quotes to that category and exposes selectedPack`() = runTest {
+        val kindnessQuotes = listOf(quote(1, category = "kindness"), quote(3, category = "kindness"))
+        val motivationQuotes = listOf(quote(2, category = "motivation"))
+        repo.seed(kindnessQuotes + motivationQuotes)
+        val loader = FakeBundledQuotesLoader(
+            packs = listOf(
+                QuotePack("kindness", "Kindness", "Be kind", "\u2764\uFE0F", kindnessQuotes),
+                QuotePack("motivation", "Motivation", "Keep going", "\uD83D\uDE80", motivationQuotes),
             ),
         )
-        val vm = viewModel()
-        vm.onCategorySelected("Kindness")
+        val vm = viewModel(loader = loader)
+        vm.onCategorySelected("kindness")
 
         vm.uiState.test {
             val state = expectMostRecentItem()
-            assertEquals("Kindness", state.selectedCategory)
+            assertEquals("kindness", state.selectedCategory)
+            assertEquals("Kindness", state.selectedPack?.name)
+            assertEquals(2, state.packs.size)
             assertEquals(listOf(1L, 3L), state.quotes.map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
@@ -93,6 +102,7 @@ class QuotesViewModelTest {
         vm.uiState.test {
             val state = expectMostRecentItem()
             assertNull(state.selectedCategory)
+            assertNull(state.selectedPack)
             assertEquals(2, state.quotes.size)
             cancelAndIgnoreRemainingEvents()
         }
@@ -143,34 +153,55 @@ class QuotesViewModelTest {
     }
 
     @Test
-    fun `seeds bundled quotes when preferences quotesSeeded is false`() = runTest {
+    fun `seeds bundled quotes when quotesPackVersion is outdated`() = runTest {
         val bundled = listOf(
             Quote(text = "seed one", author = "A", category = "C1"),
             Quote(text = "seed two", author = "B", category = "C2"),
         )
         val loader = FakeBundledQuotesLoader(bundled)
-        val prefs = FakePreferencesDataSource(UserPreferences(quotesSeeded = false))
+        val prefs = FakePreferencesDataSource(UserPreferences(quotesSeeded = false, quotesPackVersion = 0))
 
         viewModel(prefs = prefs, loader = loader)
 
         assertEquals(1, loader.loadCount)
-        assertEquals(1, repo.seedCalls.size)
+        assertEquals(1, repo.replaceCalls.size)
         assertEquals(listOf("seed one", "seed two"), repo.currentQuotes().map { it.text })
+        assertEquals(BundledQuotesLoader.CURRENT_PACK_VERSION, prefs.preferences.first().quotesPackVersion)
         assertTrue(prefs.preferences.first().quotesSeeded)
     }
 
     @Test
-    fun `does not re-seed when quotesSeeded is already true`() = runTest {
+    fun `replaces legacy quotes when upgrading from v1 quotesSeeded to newer quotesPackVersion`() = runTest {
+        repo.seed(listOf(quote(10, text = "legacy quote")))
+        val bundled = listOf(
+            Quote(text = "fresh stoic quote", author = "Seneca", category = "stoic"),
+        )
+        val loader = FakeBundledQuotesLoader(bundled)
+        val prefs = FakePreferencesDataSource(UserPreferences(quotesSeeded = true, quotesPackVersion = 0))
+
+        viewModel(prefs = prefs, loader = loader)
+
+        assertEquals(1, repo.replaceCalls.size)
+        assertEquals(listOf("fresh stoic quote"), repo.currentQuotes().map { it.text })
+        assertEquals(BundledQuotesLoader.CURRENT_PACK_VERSION, prefs.preferences.first().quotesPackVersion)
+    }
+
+    @Test
+    fun `does not re-seed when quotesPackVersion is current and repository is non-empty`() = runTest {
         repo.seed(listOf(quote(10, text = "already there")))
         val loader = FakeBundledQuotesLoader(
             listOf(Quote(text = "should not appear", author = "X", category = "Y")),
         )
-        val prefs = FakePreferencesDataSource(UserPreferences(quotesSeeded = true))
+        val prefs = FakePreferencesDataSource(
+            UserPreferences(
+                quotesSeeded = true,
+                quotesPackVersion = BundledQuotesLoader.CURRENT_PACK_VERSION,
+            ),
+        )
 
         viewModel(prefs = prefs, loader = loader)
 
-        assertEquals(0, loader.loadCount)
-        assertTrue(repo.seedCalls.isEmpty())
+        assertTrue(repo.replaceCalls.isEmpty())
         assertEquals(listOf("already there"), repo.currentQuotes().map { it.text })
     }
 }

@@ -5,11 +5,23 @@ import java.time.DayOfWeek
 object QuotePoolCategory {
     const val ALL = "all"
     const val MOTIVATION = "motivation"
+    const val POSITIVITY = "positivity"
     const val MINDFULNESS = "mindfulness"
     const val HEALTH = "health"
     const val GRATITUDE = "gratitude"
+    const val STOIC = "stoic"
+    const val HABITS = "habits"
 
-    val entries: List<String> = listOf(ALL, MOTIVATION, MINDFULNESS, HEALTH, GRATITUDE)
+    val entries: List<String> = listOf(
+        ALL,
+        MOTIVATION,
+        POSITIVITY,
+        MINDFULNESS,
+        HEALTH,
+        GRATITUDE,
+        STOIC,
+        HABITS,
+    )
 }
 
 data class Reminder(
@@ -24,6 +36,7 @@ data class Reminder(
     val notificationSoundUri: String? = null,
     val actionItems: List<ActionItem> = emptyList(),
     val quoteCategory: String? = null,
+    val iconEmoji: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
 ) {

@@ -21,6 +21,7 @@ data class ReminderBackup(
     val notificationSoundUri: String? = null,
     val actionItems: List<ActionItemBackup> = emptyList(),
     val quoteCategory: String? = null,
+    val iconEmoji: String? = null,
 )
 
 @Serializable
@@ -58,6 +59,7 @@ object JsonBackupManager {
                 notificationSoundUri = reminder.notificationSoundUri,
                 actionItems = reminder.actionItems.map { ActionItemBackup(question = it.question) },
                 quoteCategory = reminder.quoteCategory,
+                iconEmoji = reminder.iconEmoji,
             )
         }
         val data = BackupData(reminders = backupReminders)
@@ -91,6 +93,7 @@ object JsonBackupManager {
                 notificationSoundUri = backup.notificationSoundUri,
                 actionItems = backup.actionItems.map { ActionItem(question = it.question) },
                 quoteCategory = backup.quoteCategory,
+                iconEmoji = backup.iconEmoji?.trim()?.takeIf { it.isNotEmpty() && isSingleGrapheme(it) },
                 createdAt = now,
                 updatedAt = now,
             )

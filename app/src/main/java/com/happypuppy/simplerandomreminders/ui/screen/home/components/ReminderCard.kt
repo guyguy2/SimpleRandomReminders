@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
+import com.happypuppy.simplerandomreminders.ui.components.ReminderIconBadge
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
 import com.happypuppy.simplerandomreminders.ui.theme.color
@@ -75,6 +76,15 @@ fun ReminderCard(
                     .height(48.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(reminder.color.color),
+            )
+
+            Spacer(modifier = Modifier.width(AppSpacing.sm))
+
+            ReminderIconBadge(
+                color = reminder.color,
+                iconEmoji = reminder.iconEmoji,
+                isRotatingQuote = reminder.isRotatingQuote,
+                isActive = reminder.isActive,
             )
 
             Spacer(modifier = Modifier.width(AppSpacing.md))

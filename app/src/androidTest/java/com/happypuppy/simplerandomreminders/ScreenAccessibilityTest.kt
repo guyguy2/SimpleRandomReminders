@@ -63,6 +63,10 @@ class ScreenAccessibilityTest {
         composeRule.onNodeWithContentDescription(addLabel).performClick()
         val editorTitle = composeRule.activity.getString(R.string.editor_title_new)
         composeRule.onNodeWithText(editorTitle).assertExists()
+        val iconLabel = composeRule.activity.getString(R.string.editor_icon_label)
+        composeRule.onNodeWithText(iconLabel).assertExists()
+        val waterEmojiLabel = composeRule.activity.getString(R.string.emoji_label_water)
+        composeRule.onNodeWithContentDescription(waterEmojiLabel).performClick()
         checkAllWindows()
     }
 
@@ -72,6 +76,19 @@ class ScreenAccessibilityTest {
         composeRule.onNodeWithContentDescription(quotesLabel).performClick()
         val quotesTitle = composeRule.activity.getString(R.string.quotes_title)
         composeRule.onNodeWithText(quotesTitle).assertExists()
+        val usePackLabel = composeRule.activity.getString(R.string.quotes_use_pack_as_reminder)
+        composeRule.onNodeWithText(usePackLabel).assertExists()
+        checkAllWindows()
+    }
+
+    @Test
+    fun quotesScreen_usePackOpensRotatingEditor_passesAccessibilityChecks() {
+        val quotesLabel = composeRule.activity.getString(R.string.cd_quotes)
+        composeRule.onNodeWithContentDescription(quotesLabel).performClick()
+        val usePackLabel = composeRule.activity.getString(R.string.quotes_use_pack_as_reminder)
+        composeRule.onNodeWithText(usePackLabel).performClick()
+        val editorTitle = composeRule.activity.getString(R.string.editor_title_new)
+        composeRule.onNodeWithText(editorTitle).assertExists()
         checkAllWindows()
     }
 

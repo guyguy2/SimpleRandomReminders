@@ -25,7 +25,10 @@ object AppModule {
             YappDatabase::class.java,
             "yapp_database",
         )
-            .addMigrations(YappDatabase.MIGRATION_1_2)
+            .addMigrations(
+                YappDatabase.MIGRATION_1_2,
+                YappDatabase.MIGRATION_2_3,
+            )
             .build()
 
     @Provides

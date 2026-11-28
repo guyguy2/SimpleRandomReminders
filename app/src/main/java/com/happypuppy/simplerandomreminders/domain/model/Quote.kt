@@ -6,3 +6,11 @@ data class Quote(
     val author: String,
     val category: String,
 )
+
+data class QuotePack(
+    val id: String,
+    val name: String,
+    val description: String,
+    val emoji: String,
+    val quotes: List<Quote>,
+)

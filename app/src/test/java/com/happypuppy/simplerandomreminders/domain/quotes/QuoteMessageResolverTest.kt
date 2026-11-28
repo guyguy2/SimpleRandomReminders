@@ -1,5 +1,7 @@
 package com.happypuppy.simplerandomreminders.domain.quotes
 
+import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
+import com.happypuppy.simplerandomreminders.data.quotes.BundledQuotesLoader
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
@@ -19,11 +21,14 @@ class QuoteMessageResolverTest {
     private val bundled = listOf(
         Quote(text = "Start where you are.", author = "Arthur Ashe", category = QuotePoolCategory.MOTIVATION),
         Quote(text = "Breathe deeply.", author = "Unknown", category = QuotePoolCategory.MINDFULNESS),
+        Quote(text = "You are enough.", author = "Unknown", category = QuotePoolCategory.POSITIVITY),
     )
 
-    private fun resolver() = QuoteMessageResolver(
+    private fun resolver(
+        preferences: FakePreferencesDataSource = prefs,
+    ) = QuoteMessageResolver(
         quoteRepository = quoteRepo,
-        preferencesDataStore = prefs,
+        preferencesDataStore = preferences,
         bundledQuotesLoader = FakeBundledQuotesLoader(bundled),
     )
 
@@ -34,7 +39,7 @@ class QuoteMessageResolverTest {
         val resolved = resolver().resolveNotificationMessage(reminder)
 
         assertEquals("Drink water", resolved)
-        assertTrue(quoteRepo.seedCalls.isEmpty())
+        assertTrue(quoteRepo.replaceCalls.isEmpty())
     }
 
     @Test
@@ -44,8 +49,25 @@ class QuoteMessageResolverTest {
         val resolved = resolver().resolveNotificationMessage(reminder)
 
         assertEquals("\u201CStart where you are.\u201D \u2014 Arthur Ashe", resolved)
-        assertEquals(1, quoteRepo.seedCalls.size)
+        assertEquals(1, quoteRepo.replaceCalls.size)
+        assertEquals(BundledQuotesLoader.CURRENT_PACK_VERSION, prefs.preferences.first().quotesPackVersion)
         assertTrue(prefs.preferences.first().quotesSeeded)
+    }
+
+    @Test
+    fun `existing install with outdated quotesPackVersion refreshes atomically to bundled packs`() = runTest {
+        quoteRepo.seed(listOf(Quote(text = "Legacy v1 quote", author = "Old", category = QuotePoolCategory.MOTIVATION)))
+        val legacyPrefs = FakePreferencesDataSource(
+            UserPreferences(quotesSeeded = true, quotesPackVersion = 0),
+        )
+        val reminder = Reminder(message = "Positive Message", quoteCategory = QuotePoolCategory.POSITIVITY)
+
+        val resolved = resolver(legacyPrefs).resolveNotificationMessage(reminder)
+
+        assertEquals("\u201CYou are enough.\u201D", resolved)
+        assertEquals(1, quoteRepo.replaceCalls.size)
+        assertEquals(3, quoteRepo.currentQuotes().size)
+        assertEquals(BundledQuotesLoader.CURRENT_PACK_VERSION, legacyPrefs.preferences.first().quotesPackVersion)
     }
 
     @Test

@@ -8,6 +8,8 @@ sealed interface YappRoute {
         val reminderId: Long = -1,
         val initialMessage: String = "",
         val presetId: String = "",
+        val initialQuoteCategory: String = "",
+        val initialEmoji: String = "",
     ) : YappRoute
     @Serializable data object Settings : YappRoute
     @Serializable data object Quotes : YappRoute

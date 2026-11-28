@@ -378,5 +378,58 @@ class ReminderEditorViewModelTest {
             "\u201CKeep going.\u201D \u2014 Sam",
             previewer.previews.single().message,
         )
+        assertEquals("Motivation Boost", previewer.previews.single().title)
+        assertEquals("\uD83D\uDE80", previewer.previews.single().iconEmoji)
+    }
+
+    @Test
+    fun `iconEmoji accepts single grapheme, rejects multi-grapheme, and persists on save`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.onMessageChanged("Drink water")
+        vm.onIconEmojiChanged("\uD83D\uDCA7") // 💧
+        assertEquals("\uD83D\uDCA7", vm.uiState.value.iconEmoji)
+
+        // Multi-grapheme input should be ignored, keeping the previous valid emoji.
+        vm.onIconEmojiChanged("\uD83D\uDCA7\uD83D\uDCAA")
+        assertEquals("\uD83D\uDCA7", vm.uiState.value.iconEmoji)
+
+        // Variation-selector emoji should be accepted.
+        vm.onIconEmojiChanged("\u2600\uFE0F") // ☀️
+        assertEquals("\u2600\uFE0F", vm.uiState.value.iconEmoji)
+
+        vm.events.test {
+            vm.save()
+            assertEquals(EditorEvent.Saved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals("\u2600\uFE0F", repo.currentReminders().single().iconEmoji)
+
+        // Clearing icon resets to null.
+        vm.onIconEmojiChanged("")
+        assertNull(vm.uiState.value.iconEmoji)
+    }
+
+    @Test
+    fun `loadReminder preserves existing iconEmoji and supports pack deep-link arguments`() = runTest {
+        val existing = Reminder(id = 42, message = "Stoic note", iconEmoji = "\uD83C\uDFDB\uFE0F")
+        repo.seed(listOf(existing))
+
+        val editVm = viewModel()
+        editVm.loadReminder(reminderId = 42L)
+        assertEquals("\uD83C\uDFDB\uFE0F", editVm.uiState.value.iconEmoji)
+
+        val packVm = viewModel()
+        packVm.loadReminder(
+            reminderId = -1L,
+            initialMessage = "Stoic Wisdom",
+            initialQuoteCategory = QuotePoolCategory.STOIC,
+            initialEmoji = "\uD83C\uDFDB\uFE0F",
+        )
+        assertEquals("Stoic Wisdom", packVm.uiState.value.message)
+        assertEquals(QuotePoolCategory.STOIC, packVm.uiState.value.quoteCategory)
+        assertEquals("\uD83C\uDFDB\uFE0F", packVm.uiState.value.iconEmoji)
+        assertTrue(packVm.uiState.value.isRotatingQuote)
     }
 }

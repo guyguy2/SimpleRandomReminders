@@ -65,6 +65,7 @@ import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.ActionItemEditor
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.ColorPickerRow
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.DayOfWeekSelector
+import com.happypuppy.simplerandomreminders.ui.screen.editor.components.EmojiIconPicker
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.FrequencySlider
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.NotificationSoundPicker
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.TimeWindowPicker
@@ -80,6 +81,8 @@ fun ReminderEditorScreen(
     modifier: Modifier = Modifier,
     initialMessage: String = "",
     presetId: String = "",
+    initialQuoteCategory: String = "",
+    initialEmoji: String = "",
     viewModel: ReminderEditorViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -87,8 +90,14 @@ fun ReminderEditorScreen(
     val resources = LocalResources.current
     val haptic = LocalHapticFeedback.current
 
-    LaunchedEffect(reminderId, presetId) {
-        viewModel.loadReminder(reminderId, initialMessage, presetId)
+    LaunchedEffect(reminderId, presetId, initialQuoteCategory, initialEmoji) {
+        viewModel.loadReminder(
+            reminderId = reminderId,
+            initialMessage = initialMessage,
+            presetId = presetId,
+            initialQuoteCategory = initialQuoteCategory,
+            initialEmoji = initialEmoji,
+        )
     }
 
     LaunchedEffect(uiState.validationError) {
@@ -140,6 +149,7 @@ fun ReminderEditorScreen(
         onMessageChanged = viewModel::onMessageChanged,
         onQuoteCategoryChanged = viewModel::onQuoteCategoryChanged,
         onColorChanged = viewModel::onColorChanged,
+        onIconEmojiChanged = viewModel::onIconEmojiChanged,
         onFrequencyChanged = viewModel::onFrequencyChanged,
         onStartTimeChanged = viewModel::onStartTimeChanged,
         onEndTimeChanged = viewModel::onEndTimeChanged,
@@ -174,6 +184,7 @@ internal fun ReminderEditorContent(
     onMessageChanged: (String) -> Unit,
     onQuoteCategoryChanged: (String?) -> Unit,
     onColorChanged: (ReminderColor) -> Unit,
+    onIconEmojiChanged: (String) -> Unit,
     onFrequencyChanged: (Int) -> Unit,
     onStartTimeChanged: (Int) -> Unit,
     onEndTimeChanged: (Int) -> Unit,
@@ -280,9 +291,12 @@ internal fun ReminderEditorContent(
                                 QuotePoolCategory.entries.forEach { category ->
                                     val labelRes = when (category) {
                                         QuotePoolCategory.MOTIVATION -> R.string.editor_quote_category_motivation
+                                        QuotePoolCategory.POSITIVITY -> R.string.editor_quote_category_positivity
                                         QuotePoolCategory.MINDFULNESS -> R.string.editor_quote_category_mindfulness
                                         QuotePoolCategory.HEALTH -> R.string.editor_quote_category_health
                                         QuotePoolCategory.GRATITUDE -> R.string.editor_quote_category_gratitude
+                                        QuotePoolCategory.STOIC -> R.string.editor_quote_category_stoic
+                                        QuotePoolCategory.HABITS -> R.string.editor_quote_category_habits
                                         else -> R.string.editor_quote_category_all
                                     }
                                     FilterChip(
@@ -333,6 +347,13 @@ internal fun ReminderEditorContent(
                 ColorPickerRow(
                     selectedColor = uiState.color,
                     onColorSelected = onColorChanged,
+                )
+
+                EmojiIconPicker(
+                    selectedEmoji = uiState.iconEmoji,
+                    selectedColor = uiState.color,
+                    isRotatingQuote = uiState.isRotatingQuote,
+                    onEmojiChanged = onIconEmojiChanged,
                 )
 
                 // Schedule section grouped in a tonal card
@@ -457,6 +478,7 @@ private fun ReminderEditorPreview() {
             onMessageChanged = {},
             onQuoteCategoryChanged = {},
             onColorChanged = {},
+            onIconEmojiChanged = {},
             onFrequencyChanged = {},
             onStartTimeChanged = {},
             onEndTimeChanged = {},

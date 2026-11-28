@@ -73,10 +73,29 @@
     <string name="editor_quote_category_label">Quote pool</string>
     <string name="editor_quote_category_all">All quotes</string>
     <string name="editor_quote_category_motivation">Motivation</string>
+    <string name="editor_quote_category_positivity">Positivity</string>
     <string name="editor_quote_category_mindfulness">Mindfulness</string>
     <string name="editor_quote_category_health">Health</string>
     <string name="editor_quote_category_gratitude">Gratitude</string>
+    <string name="editor_quote_category_stoic">Stoic</string>
+    <string name="editor_quote_category_habits">Habits</string>
     <string name="editor_rotating_quote_hint">Each notification picks a fresh random quote from your library.</string>
+    <string name="editor_icon_label">Icon (optional)</string>
+    <string name="editor_icon_field_label">Custom emoji</string>
+    <string name="editor_icon_placeholder">Type or tap one emoji</string>
+    <string name="cd_clear_icon">Clear icon</string>
+    <string name="emoji_label_water">Water droplet</string>
+    <string name="emoji_label_workout">Flexed bicep</string>
+    <string name="emoji_label_stretch">Person meditating</string>
+    <string name="emoji_label_mindfulness">Herb leaf</string>
+    <string name="emoji_label_positivity">Sun</string>
+    <string name="emoji_label_inspiration">Sparkles</string>
+    <string name="emoji_label_motivation">Rocket</string>
+    <string name="emoji_label_gratitude">Folded hands</string>
+    <string name="emoji_label_stoic">Classical temple</string>
+    <string name="emoji_label_habits">Bullseye target</string>
+    <string name="emoji_label_reading">Books</string>
+    <string name="emoji_label_self_care">Heart</string>
     <string name="editor_title_label">Reminder title</string>
     <string name="editor_title_placeholder">e.g., Quote of the Day</string>
     <string name="editor_message_label">Reminder message</string>
@@ -117,6 +136,13 @@
     <string name="quotes_text_format">&#8220;%1$s&#8221;</string>
     <string name="quotes_author_format">&#8212; %1$s</string>
     <string name="quotes_add_as_reminder">Add as Reminder</string>
+    <string name="quotes_use_pack_as_reminder">Use pack as rotating reminder</string>
+    <string name="quotes_all_packs_title">All Quote Packs</string>
+    <string name="quotes_all_packs_description">Rotate randomly across every bundled quote pack</string>
+    <plurals name="quotes_pack_count">
+        <item quantity="one">%1$d quote</item>
+        <item quantity="other">%1$d quotes</item>
+    </plurals>
     <string name="quotes_empty_title">No matching quotes</string>
     <string name="quotes_empty_subtitle">Try another keyword or switch category.</string>
 

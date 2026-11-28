@@ -1,0 +1,28 @@
+{
+  "id": "positivity",
+  "name": "Positive Messages",
+  "description": "Warm daily reminders and uplifting affirmations",
+  "emoji": "☀️",
+  "quotes": [
+    {"text": "You're doing better than you think. Take a moment to appreciate how far you've come.", "author": "Unknown"},
+    {"text": "One kind thought toward yourself can shift the entire tone of your day.", "author": "Unknown"},
+    {"text": "You have survived 100% of your toughest days so far.", "author": "Unknown"},
+    {"text": "Good things are unfolding even when you can't see the whole picture yet.", "author": "Unknown"},
+    {"text": "Be gentle with yourself — you are learning and growing every single day.", "author": "Unknown"},
+    {"text": "Your effort matters more than perfection. Keep showing up.", "author": "Unknown"},
+    {"text": "Today holds small moments worth noticing and celebrating.", "author": "Unknown"},
+    {"text": "You are allowed to take a breath, reset, and begin again at any hour.", "author": "Unknown"},
+    {"text": "Progress is still progress, no matter how quiet or small.", "author": "Unknown"},
+    {"text": "Your presence makes a real difference to the people around you.", "author": "Unknown"},
+    {"text": "Every sunrise is an invitation to brighten someone's day — starting with your own.", "author": "Richelle E. Goodrich"},
+    {"text": "Keep your face always toward the sunshine, and shadows will fall behind you.", "author": "Walt Whitman"},
+    {"text": "Optimism is a happiness magnet. If you stay positive, good things and good people will be drawn to you.", "author": "Mary Lou Retton"},
+    {"text": "You deserve the same kindness and patience you so freely offer others.", "author": "Unknown"},
+    {"text": "A calm mind and a warm heart can carry you through anything today brings.", "author": "Unknown"},
+    {"text": "Choose curiosity over self-criticism right now.", "author": "Unknown"},
+    {"text": "Something wonderful is possible today.", "author": "Unknown"},
+    {"text": "Rest is productive. Joy is worthwhile. You are enough.", "author": "Unknown"},
+    {"text": "Let go of what you can't control and pour your energy into what brings you alive.", "author": "Unknown"},
+    {"text": "Smile for a second — your nervous system listens to your body.", "author": "Unknown"}
+  ]
+}

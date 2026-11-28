@@ -23,6 +23,7 @@ data class UserPreferences(
     val dynamicColor: Boolean = true,
     val darkMode: DarkModePreference = DarkModePreference.SYSTEM,
     val quotesSeeded: Boolean = false,
+    val quotesPackVersion: Int = 0,
     val startersSeeded: Boolean = false,
 )
 
@@ -38,6 +39,7 @@ class UserPreferencesDataStore @Inject constructor(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val DARK_MODE = stringPreferencesKey("dark_mode")
         val QUOTES_SEEDED = booleanPreferencesKey("quotes_seeded")
+        val QUOTES_PACK_VERSION = intPreferencesKey("quotes_pack_version")
         val STARTERS_SEEDED = booleanPreferencesKey("starters_seeded")
     }
 
@@ -52,6 +54,7 @@ class UserPreferencesDataStore @Inject constructor(
                 try { DarkModePreference.valueOf(it) } catch (_: Exception) { DarkModePreference.SYSTEM }
             } ?: DarkModePreference.SYSTEM,
             quotesSeeded = prefs[Keys.QUOTES_SEEDED] ?: false,
+            quotesPackVersion = prefs[Keys.QUOTES_PACK_VERSION] ?: 0,
             startersSeeded = prefs[Keys.STARTERS_SEEDED] ?: false,
         )
     }
@@ -82,6 +85,13 @@ class UserPreferencesDataStore @Inject constructor(
 
     override suspend fun setQuotesSeeded() {
         context.dataStore.edit { it[Keys.QUOTES_SEEDED] = true }
+    }
+
+    override suspend fun setQuotesPackVersion(version: Int) {
+        context.dataStore.edit {
+            it[Keys.QUOTES_PACK_VERSION] = version
+            it[Keys.QUOTES_SEEDED] = true
+        }
     }
 
     override suspend fun setStartersSeeded() {

@@ -1,0 +1,33 @@
+{
+  "id": "motivation",
+  "name": "Inspiration & Motivation",
+  "description": "Timeless encouragement to take action and keep moving forward",
+  "emoji": "🚀",
+  "quotes": [
+    {"text": "The only way to do great work is to love what you do.", "author": "Steve Jobs"},
+    {"text": "Believe you can and you're halfway there.", "author": "Theodore Roosevelt"},
+    {"text": "It does not matter how slowly you go as long as you do not stop.", "author": "Confucius"},
+    {"text": "Everything you've ever wanted is on the other side of fear.", "author": "George Addair"},
+    {"text": "Success is not final, failure is not fatal: it is the courage to continue that counts.", "author": "Winston Churchill"},
+    {"text": "The future belongs to those who believe in the beauty of their dreams.", "author": "Eleanor Roosevelt"},
+    {"text": "Don't watch the clock; do what it does. Keep going.", "author": "Sam Levenson"},
+    {"text": "You are never too old to set another goal or to dream a new dream.", "author": "C.S. Lewis"},
+    {"text": "The secret of getting ahead is getting started.", "author": "Mark Twain"},
+    {"text": "Act as if what you do makes a difference. It does.", "author": "William James"},
+    {"text": "What you get by achieving your goals is not as important as what you become by achieving your goals.", "author": "Zig Ziglar"},
+    {"text": "Start where you are. Use what you have. Do what you can.", "author": "Arthur Ashe"},
+    {"text": "The only impossible journey is the one you never begin.", "author": "Tony Robbins"},
+    {"text": "Action is the foundational key to all success.", "author": "Pablo Picasso"},
+    {"text": "Small steps in the right direction can turn out to be the biggest step of your life.", "author": "Unknown"},
+    {"text": "Do something today that your future self will thank you for.", "author": "Sean Patrick Flanery"},
+    {"text": "Little things make big days.", "author": "Unknown"},
+    {"text": "You don't have to be great to start, but you have to start to be great.", "author": "Zig Ziglar"},
+    {"text": "Courage doesn't always roar. Sometimes courage is the quiet voice saying I will try again tomorrow.", "author": "Mary Anne Radmacher"},
+    {"text": "Focus on progress, not perfection.", "author": "Bill Phillips"},
+    {"text": "Well done is better than well said.", "author": "Benjamin Franklin"},
+    {"text": "The best time to plant a tree was 20 years ago. The second best time is now.", "author": "Chinese Proverb"},
+    {"text": "Energy and persistence conquer all things.", "author": "Benjamin Franklin"},
+    {"text": "Dream big, start small, act now.", "author": "Robin Sharma"},
+    {"text": "A year from now you may wish you had started today.", "author": "Karen Lamb"}
+  ]
+}

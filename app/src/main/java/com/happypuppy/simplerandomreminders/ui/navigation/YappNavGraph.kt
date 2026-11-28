@@ -36,6 +36,8 @@ fun YappNavGraph(
                 reminderId = route.reminderId,
                 initialMessage = route.initialMessage,
                 presetId = route.presetId,
+                initialQuoteCategory = route.initialQuoteCategory,
+                initialEmoji = route.initialEmoji,
                 onNavigateBack = { navController.popBackStack() },
             )
         }
@@ -50,6 +52,16 @@ fun YappNavGraph(
                 onAddAsReminder = { quoteText ->
                     navController.popBackStack()
                     navController.navigate(YappRoute.Editor(initialMessage = quoteText))
+                },
+                onUsePackAsRotatingReminder = { categoryId, packTitle, packEmoji ->
+                    navController.popBackStack()
+                    navController.navigate(
+                        YappRoute.Editor(
+                            initialMessage = packTitle,
+                            initialQuoteCategory = categoryId,
+                            initialEmoji = packEmoji,
+                        ),
+                    )
                 },
             )
         }

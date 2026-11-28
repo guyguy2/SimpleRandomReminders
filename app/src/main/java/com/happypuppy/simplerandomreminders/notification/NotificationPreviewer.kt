@@ -8,5 +8,10 @@ package com.happypuppy.simplerandomreminders.notification
  * Concrete implementation: [ReminderNotificationManager].
  */
 interface NotificationPreviewer {
-    fun showPreviewNotification(message: String, soundUri: String?)
+    fun showPreviewNotification(
+        message: String,
+        soundUri: String?,
+        title: String? = null,
+        iconEmoji: String? = null,
+    )
 }

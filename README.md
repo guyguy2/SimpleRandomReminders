@@ -22,10 +22,11 @@ Inspired by the iOS app "Yapp Random Reminders". Fully free, offline-first, no a
 - **Random scheduling** — Notifications fire at random times within a configurable window (e.g., 9:00 AM–9:00 PM)
 - **Frequency control** — 1 to 9 reminders per day per reminder
 - **Active days** — Choose which days of the week each reminder is active (with quick presets for Every day, Weekdays, and Weekends)
-- **Color coding** — Assign colors to reminders for visual organization
+- **Color coding & optional emoji icons** — Assign colors and optional single-emoji icon badges to reminders (displayed on cards, quick presets, and notification titles)
+- **Quick presets & rotating quote reminders** — Start fast with 10 curated presets (4 paused first-launch starters) or turn any quote pack into a rotating reminder that delivers a fresh quote each notification
 - **Action items** — Attach yes/no questions to a reminder, answerable directly from the notification
 - **Custom notification sounds** — Per-reminder sound selection with live notification preview
-- **Quotes library** — Browse ~100 curated quotes (motivation, mindfulness, health, gratitude) and add them as reminders
+- **On-device quotes library** — Browse 7 bundled JSON quote packs (145 curated quotes across Motivation, Positivity, Mindfulness, Health, Gratitude, Stoic Wisdom, and Habits & Focus) and add individual quotes or whole packs in 1 tap
 - **Home screen widget** — Glance widget showing a random active reminder
 - **Search and sort** — Search by text, sort by date, color, or alphabetically
 - **JSON backup & PDF export** — Export and import your reminders as JSON, or export a formatted PDF
