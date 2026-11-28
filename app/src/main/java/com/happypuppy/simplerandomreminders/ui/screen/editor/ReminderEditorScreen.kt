@@ -102,6 +102,12 @@ fun ReminderEditorScreen(
                     haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     onNavigateBack()
                 }
+                EditorEvent.SaveFailed -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                    snackbarHostState.showSnackbar(
+                        resources.getString(R.string.editor_error_save_failed),
+                    )
+                }
             }
         }
     }

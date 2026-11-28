@@ -27,7 +27,7 @@ data class UserPreferences(
 
 @Singleton
 class UserPreferencesDataStore @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
 ) : PreferencesDataSource {
     private object Keys {
         val DEFAULT_FREQUENCY = intPreferencesKey("default_frequency")

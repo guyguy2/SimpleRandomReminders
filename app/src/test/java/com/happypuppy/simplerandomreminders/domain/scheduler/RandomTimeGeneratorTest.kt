@@ -63,10 +63,21 @@ class RandomTimeGeneratorTest {
     fun `falls back to evenly spread times when window is too small for spacing`() {
         // 10-minute window, 5 slots: minSpacing is clamped to 5, so at most two spaced
         // random picks fit and the generator must fill the rest deterministically.
-        val times = RandomTimeGenerator.generate(0, 10, count = 5, random = Random(1))
-        assertEquals(5, times.size)
-        assertTrue(times.toString(), times.all { it in 0 until 10 })
-        assertEquals(times.sorted(), times)
+        for (seed in 1..20) {
+            val times = RandomTimeGenerator.generate(0, 10, count = 5, random = Random(seed))
+            assertEquals("seed $seed", 5, times.size)
+            assertEquals("seed $seed produced duplicates: $times", 5, times.toSet().size)
+            assertTrue("seed $seed: $times", times.all { it in 0 until 10 })
+            assertEquals("seed $seed", times.sorted(), times)
+        }
+    }
+
+    @Test
+    fun `exact-fit small window returns all distinct minutes`() {
+        for (seed in 1..10) {
+            val times = RandomTimeGenerator.generate(60, 65, count = 5, random = Random(seed))
+            assertEquals(listOf(60, 61, 62, 63, 64), times)
+        }
     }
 
     @Test

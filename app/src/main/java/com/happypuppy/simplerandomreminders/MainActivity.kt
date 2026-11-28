@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
 
     private fun verifyScheduling() {
         lifecycleScope.launch(Dispatchers.IO) {
-            reminderScheduler.rescheduleAllReminders()
+            reminderScheduler.ensureRemindersScheduled()
         }
     }
 

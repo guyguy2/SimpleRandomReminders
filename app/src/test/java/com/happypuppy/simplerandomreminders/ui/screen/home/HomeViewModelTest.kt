@@ -173,4 +173,13 @@ class HomeViewModelTest {
         assertEquals(1, repo.currentReminders().size)
         assertTrue(scheduler.scheduled.isEmpty())
     }
+
+    @Test
+    fun `onExactAlarmPermissionGranted ensures reminders are scheduled`() = runTest {
+        val vm = HomeViewModel(repo, scheduler)
+
+        vm.onExactAlarmPermissionGranted()
+
+        assertEquals(1, scheduler.ensureScheduledCount)
+    }
 }

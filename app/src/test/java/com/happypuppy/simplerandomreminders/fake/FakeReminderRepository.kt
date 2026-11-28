@@ -16,6 +16,7 @@ class FakeReminderRepository : ReminderRepository {
 
     private val store = MutableStateFlow<List<Reminder>>(emptyList())
     private var nextId = 1L
+    var failOnWrite: Boolean = false
 
     fun seed(reminders: List<Reminder>) {
         // Preserve provided ids if non-zero, otherwise assign fresh ones. Advance the id sequence
@@ -37,12 +38,14 @@ class FakeReminderRepository : ReminderRepository {
     override suspend fun getReminderById(id: Long): Reminder? = store.value.firstOrNull { it.id == id }
 
     override suspend fun insertReminder(reminder: Reminder): Long {
+        if (failOnWrite) throw IllegalStateException("Simulated insert failure")
         val id = nextId++
         store.value = store.value + reminder.copy(id = id)
         return id
     }
 
     override suspend fun updateReminder(reminder: Reminder) {
+        if (failOnWrite) throw IllegalStateException("Simulated update failure")
         store.value = store.value.map { if (it.id == reminder.id) reminder else it }
     }
 

@@ -32,14 +32,42 @@ object RandomTimeGenerator {
             attempts++
         }
 
-        // If we couldn't find enough spaced times, fill remaining with evenly distributed times
+        // If we couldn't find enough spaced times, fill remaining slots with evenly distributed
+        // times without colliding with already-picked minutes whenever distinct minutes exist.
         if (times.size < count) {
+            val used = times.toMutableSet()
             val spacing = windowSize / count
             for (i in times.size until count) {
-                times.add(startMinutes + spacing * i + spacing / 2)
+                val target = (startMinutes + spacing * i + spacing / 2)
+                    .coerceIn(startMinutes, endMinutes - 1)
+                val chosen = findNearestUnusedMinute(
+                    target = target,
+                    startMinutes = startMinutes,
+                    endMinutes = endMinutes,
+                    used = used,
+                ) ?: target
+                times.add(chosen)
+                used.add(chosen)
             }
         }
 
         return times.sorted()
+    }
+
+    private fun findNearestUnusedMinute(
+        target: Int,
+        startMinutes: Int,
+        endMinutes: Int,
+        used: Set<Int>,
+    ): Int? {
+        if (target !in used) return target
+        val maxOffset = maxOf(target - startMinutes, endMinutes - 1 - target)
+        for (offset in 1..maxOffset) {
+            val up = target + offset
+            if (up < endMinutes && up !in used) return up
+            val down = target - offset
+            if (down >= startMinutes && down !in used) return down
+        }
+        return null
     }
 }

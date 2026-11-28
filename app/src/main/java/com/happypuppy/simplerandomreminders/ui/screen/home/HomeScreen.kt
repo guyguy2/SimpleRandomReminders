@@ -114,8 +114,12 @@ fun HomeScreen(
     }
 
     LifecycleResumeEffect(context) {
-        canScheduleExactAlarms =
+        val grantedNow =
             context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() ?: true
+        if (!canScheduleExactAlarms && grantedNow) {
+            viewModel.onExactAlarmPermissionGranted()
+        }
+        canScheduleExactAlarms = grantedNow
         onPauseOrDispose {}
     }
 

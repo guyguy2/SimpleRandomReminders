@@ -3,12 +3,14 @@ package com.happypuppy.simplerandomreminders.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -26,11 +28,22 @@ class BootReceiver : BroadcastReceiver() {
         val scope = CoroutineScope(Dispatchers.IO + job)
         scope.launch {
             try {
-                reminderScheduler.rescheduleAllReminders()
+                val completed = withTimeoutOrNull(RECEIVER_TIMEOUT_MS) {
+                    reminderScheduler.rescheduleAllReminders()
+                    true
+                }
+                if (completed == null) {
+                    Log.w(TAG, "BootReceiver timed out rescheduling reminders")
+                }
             } finally {
                 pendingResult.finish()
                 job.cancel()
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "BootReceiver"
+        const val RECEIVER_TIMEOUT_MS = 8_000L
     }
 }

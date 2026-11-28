@@ -12,6 +12,7 @@ class FakeReminderScheduler : ReminderScheduler {
     val scheduled = mutableListOf<Reminder>()
     val cancelled = mutableListOf<Reminder>()
     var rescheduleAllCount = 0
+    var ensureScheduledCount = 0
     var dailyRescheduleCount = 0
 
     override suspend fun scheduleReminder(reminder: Reminder) {
@@ -24,6 +25,10 @@ class FakeReminderScheduler : ReminderScheduler {
 
     override suspend fun rescheduleAllReminders() {
         rescheduleAllCount++
+    }
+
+    override suspend fun ensureRemindersScheduled() {
+        ensureScheduledCount++
     }
 
     override fun scheduleDailyReschedule() {

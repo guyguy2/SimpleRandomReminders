@@ -263,6 +263,43 @@ class ReminderEditorViewModelTest {
         assertEquals(listOf("did you?"), saved.actionItems.map { it.question })
     }
 
+    @Test
+    fun `save emits SaveFailed and resets isSaving when insert throws`() = runTest {
+        repo.failOnWrite = true
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+        vm.onMessageChanged("will fail")
+
+        vm.events.test {
+            vm.save()
+            assertEquals(EditorEvent.SaveFailed, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertFalse(vm.uiState.value.isSaving)
+        assertTrue(scheduler.scheduled.isEmpty())
+    }
+
+    @Test
+    fun `save emits SaveFailed and resets isSaving when update throws`() = runTest {
+        val existing = Reminder(id = 15, message = "before", isActive = true)
+        repo.seed(listOf(existing))
+        repo.failOnWrite = true
+        val vm = viewModel()
+        vm.loadReminder(reminderId = 15L)
+        vm.onMessageChanged("after")
+
+        vm.events.test {
+            vm.save()
+            assertEquals(EditorEvent.SaveFailed, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertFalse(vm.uiState.value.isSaving)
+        assertTrue(scheduler.cancelled.isEmpty())
+        assertTrue(scheduler.scheduled.isEmpty())
+    }
+
     // --- preview ---
 
     @Test
