@@ -200,4 +200,5 @@
     <!-- Accessibility -->
     <string name="a11y_enable_reminder">Enable reminder: %1$s</string>
     <string name="a11y_disable_reminder">Disable reminder: %1$s</string>
+    <string name="settings_studio_brand" translatable="false">Happy Puppy Apps</string>
 </resources>
