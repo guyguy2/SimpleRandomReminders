@@ -3,9 +3,11 @@ package com.happypuppy.simplerandomreminders.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.happypuppy.simplerandomreminders.util.formatMinutes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -14,8 +16,8 @@ import java.util.Locale
 class TypographyAndSurfaceTest {
 
     @Test
-    fun typography_hasValidLineHeightAndReadableWeights() {
-        val styles = listOf(
+    fun typography_usesInterAcrossAll15SlotsWithSafeMetricsAndNoHardcodedColors() {
+        val displaySlots = listOf(
             "displayLarge" to Typography.displayLarge,
             "displayMedium" to Typography.displayMedium,
             "displaySmall" to Typography.displaySmall,
@@ -23,6 +25,8 @@ class TypographyAndSurfaceTest {
             "headlineMedium" to Typography.headlineMedium,
             "headlineSmall" to Typography.headlineSmall,
             "titleLarge" to Typography.titleLarge,
+        )
+        val bodyAndLabelSlots = listOf(
             "titleMedium" to Typography.titleMedium,
             "titleSmall" to Typography.titleSmall,
             "bodyLarge" to Typography.bodyLarge,
@@ -32,25 +36,28 @@ class TypographyAndSurfaceTest {
             "labelMedium" to Typography.labelMedium,
             "labelSmall" to Typography.labelSmall,
         )
-        styles.forEach { (name, style) ->
+        (displaySlots + bodyAndLabelSlots).forEach { (name, style) ->
+            assertEquals("$name should use InterFontFamily", InterFontFamily, style.fontFamily)
+            assertNotEquals("$name must not fall back to FontFamily.Default", FontFamily.Default, style.fontFamily)
+            assertEquals("$name must not hardcode color", Color.Unspecified, style.color)
             assertTrue("$name must define explicit sp lineHeight", style.lineHeight.isSp)
+        }
+        displaySlots.forEach { (name, style) ->
             assertTrue(
-                "$name lineHeight (${style.lineHeight}) should be >= 1.10x fontSize (${style.fontSize})",
-                style.lineHeight.value >= style.fontSize.value * 1.10f,
+                "$name lineHeight (${style.lineHeight}) should be >= 1.12x fontSize (${style.fontSize})",
+                style.lineHeight.value >= style.fontSize.value * 1.12f,
             )
         }
-
-        listOf(
-            Typography.bodyLarge,
-            Typography.bodyMedium,
-            Typography.bodySmall,
-            Typography.labelLarge,
-            Typography.labelMedium,
-            Typography.labelSmall,
-        ).forEach { style ->
+        bodyAndLabelSlots.forEach { (name, style) ->
+            assertTrue(
+                "$name lineHeight (${style.lineHeight}) should be >= 1.20x fontSize (${style.fontSize})",
+                style.lineHeight.value >= style.fontSize.value * 1.20f,
+            )
             val weight = style.fontWeight?.weight ?: FontWeight.Normal.weight
-            assertTrue("Body/label weight ($weight) must be >= 400 for dark-mode legibility", weight >= 400)
+            assertTrue("$name weight ($weight) must be >= 400 for dark-mode legibility", weight >= 400)
         }
+        assertEquals("tnum", Typography.displayLarge.tabular().fontFeatureSettings)
+        assertEquals("tnum, cv05, zero", Typography.titleMedium.disambiguated().fontFeatureSettings)
     }
 
     @Test
