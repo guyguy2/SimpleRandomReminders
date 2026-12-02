@@ -1,0 +1,5 @@
+Initial release of Simple Random Reminders:
+- Schedule custom reminders at random times (1-9x/day) within your chosen window and active days
+- 7 bundled offline quote packs (145 quotes) with 1-tap rotating quote reminders
+- 10 Quick Presets, color coding, optional emoji icons, and yes/no notification action items
+- Home screen widget, JSON backup, PDF export, and Material 3 Light/Dark themes
