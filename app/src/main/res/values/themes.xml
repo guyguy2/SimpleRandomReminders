@@ -3,6 +3,7 @@
     <style name="Theme.SimpleRandomReminders.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="android:windowSplashScreenBrandingImage">@drawable/splash_branding_happy_puppy</item>
         <item name="postSplashScreenTheme">@style/Theme.SimpleRandomReminders</item>
     </style>
 
