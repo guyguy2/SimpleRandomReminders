@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Policy
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -156,6 +157,25 @@ fun SettingsScreen(
                 }
             }
         },
+        onRateApp = {
+            openPlayStore(
+                packageName = context.packageName,
+                launchUri = { uri ->
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, uri.toUri()).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        },
+                    )
+                },
+                onUnavailable = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.settings_error_open_store),
+                        )
+                    }
+                },
+            )
+        },
         modifier = modifier,
     )
 }
@@ -175,6 +195,7 @@ internal fun SettingsScreenContent(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
     onOpenPrivacyPolicy: () -> Unit,
+    onRateApp: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -425,6 +446,16 @@ internal fun SettingsScreenContent(
                                 subtitle = stringResource(R.string.settings_privacy_policy_subtitle),
                                 onClick = onOpenPrivacyPolicy,
                             )
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = AppSpacing.lg),
+                            )
+                            SettingsActionRow(
+                                icon = Icons.Default.Star,
+                                title = stringResource(R.string.settings_rate_app),
+                                subtitle = stringResource(R.string.settings_rate_app_subtitle),
+                                onClick = onRateApp,
+                            )
                         }
                     }
                 }
@@ -502,6 +533,22 @@ private fun SectionHeader(title: String) {
             .padding(horizontal = AppSpacing.xs)
             .semantics { heading() },
     )
+}
+
+internal fun openPlayStore(
+    packageName: String,
+    launchUri: (String) -> Unit,
+    onUnavailable: () -> Unit,
+) {
+    try {
+        launchUri("market://details?id=$packageName")
+    } catch (_: ActivityNotFoundException) {
+        try {
+            launchUri("https://play.google.com/store/apps/details?id=$packageName")
+        } catch (_: ActivityNotFoundException) {
+            onUnavailable()
+        }
+    }
 }
 
 @PreviewLightDark

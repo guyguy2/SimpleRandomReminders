@@ -171,6 +171,9 @@
     <string name="settings_privacy_policy">Privacy Policy</string>
     <string name="settings_privacy_policy_subtitle">Read our offline-first privacy policy online</string>
     <string name="settings_privacy_policy_url" translatable="false">https://guyguy2.github.io/SimpleRandomReminders/privacy.html</string>
+    <string name="settings_rate_app">Rate on Google Play</string>
+    <string name="settings_rate_app_subtitle">Share a review on Google Play</string>
+    <string name="settings_error_open_store">No store or browser app available to open Google Play.</string>
     <string name="settings_error_open_browser">No browser available to open the Privacy Policy.</string>
     <plurals name="settings_export_pdf_success">
         <item quantity="one">Exported %1$d reminder to PDF</item>
