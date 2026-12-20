@@ -285,6 +285,15 @@ class QuoteLibraryManager @Inject constructor(
         importOrMergePool(parsed).pool
 
     /**
+     * Merges non-duplicate quotes directly into an existing custom pool.
+     * Returns null if the pool does not exist or is built-in.
+     */
+    suspend fun mergeIntoPool(poolId: String, quotes: List<Quote>): ImportPoolResult? {
+        val pool = quoteRepository.getPoolById(poolId)?.takeIf { !it.isBuiltIn } ?: return null
+        return mergeQuotesIntoPool(pool, quotes)
+    }
+
+    /**
      * Imports a parsed pool. If a custom pool with the same name (case-insensitive) already exists,
      * merges only non-duplicate quotes into it; otherwise creates a new custom pool.
      */
@@ -294,29 +303,7 @@ class QuoteLibraryManager @Inject constructor(
             .firstOrNull { !it.isBuiltIn && it.name.trim().equals(targetName, ignoreCase = true) }
 
         if (matchingCustom != null) {
-            val existingKeys = quoteRepository.getQuotesByCategoryOnce(matchingCustom.id)
-                .map { "${it.text.trim().lowercase()}|${it.author.trim().lowercase()}" }
-                .toMutableSet()
-            val newQuotes = parsed.quotes.mapNotNull { quote ->
-                val cleanText = quote.text.trim()
-                val cleanAuthor = quote.author.trim()
-                if (cleanText.isEmpty()) return@mapNotNull null
-                val key = "${cleanText.lowercase()}|${cleanAuthor.lowercase()}"
-                if (existingKeys.add(key)) {
-                    Quote(text = cleanText, author = cleanAuthor, category = matchingCustom.id)
-                } else {
-                    null
-                }
-            }
-            if (newQuotes.isNotEmpty()) {
-                quoteRepository.seedQuotes(newQuotes)
-                touchPoolUpdatedAt(matchingCustom.id)
-            }
-            return ImportPoolResult(
-                pool = matchingCustom,
-                addedCount = newQuotes.size,
-                mergedIntoExisting = true,
-            )
+            return mergeQuotesIntoPool(matchingCustom, parsed.quotes)
         }
 
         val pool = createCustomPool(
@@ -333,6 +320,32 @@ class QuoteLibraryManager @Inject constructor(
             pool = pool,
             addedCount = normalizedQuotes.size,
             mergedIntoExisting = false,
+        )
+    }
+
+    private suspend fun mergeQuotesIntoPool(pool: QuotePool, quotes: List<Quote>): ImportPoolResult {
+        val existingKeys = quoteRepository.getQuotesByCategoryOnce(pool.id)
+            .map { "${it.text.trim().lowercase()}|${it.author.trim().lowercase()}" }
+            .toMutableSet()
+        val newQuotes = quotes.mapNotNull { quote ->
+            val cleanText = quote.text.trim()
+            val cleanAuthor = quote.author.trim()
+            if (cleanText.isEmpty()) return@mapNotNull null
+            val key = "${cleanText.lowercase()}|${cleanAuthor.lowercase()}"
+            if (existingKeys.add(key)) {
+                Quote(text = cleanText, author = cleanAuthor, category = pool.id)
+            } else {
+                null
+            }
+        }
+        if (newQuotes.isNotEmpty()) {
+            quoteRepository.seedQuotes(newQuotes)
+            touchPoolUpdatedAt(pool.id)
+        }
+        return ImportPoolResult(
+            pool = pool,
+            addedCount = newQuotes.size,
+            mergedIntoExisting = true,
         )
     }
 

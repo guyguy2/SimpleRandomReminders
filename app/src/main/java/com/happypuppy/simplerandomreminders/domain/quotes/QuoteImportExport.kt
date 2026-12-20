@@ -31,6 +31,7 @@ data class ParsedQuotePoolImport(
     val description: String,
     val emoji: String,
     val quotes: List<Quote>,
+    val hasExplicitPoolColumn: Boolean = false,
 )
 
 /**
@@ -271,15 +272,16 @@ object QuoteImportExport {
         val defaultPoolName = fallbackName.trim().ifBlank { "Imported Pool" }
         val grouped = LinkedHashMap<String, MutableList<Quote>>()
         val seenByPool = mutableMapOf<String, MutableSet<String>>()
+        val poolsWithExplicitName = mutableSetOf<String>()
 
         dataRows.forEach { row ->
             val text = row.getOrNull(textCol)?.trim().orEmpty()
             if (text.isEmpty()) return@forEach
             val author = if (authorCol >= 0) row.getOrNull(authorCol)?.trim().orEmpty() else ""
-            val poolName = if (poolCol >= 0) {
-                row.getOrNull(poolCol)?.trim()?.ifBlank { defaultPoolName } ?: defaultPoolName
-            } else {
-                defaultPoolName
+            val rawPoolCell = if (poolCol >= 0) row.getOrNull(poolCol)?.trim().orEmpty() else ""
+            val poolName = rawPoolCell.ifBlank { defaultPoolName }
+            if (rawPoolCell.isNotEmpty()) {
+                poolsWithExplicitName += poolName
             }
             val key = "${text.lowercase()}|${author.lowercase()}"
             val seen = seenByPool.getOrPut(poolName) { mutableSetOf() }
@@ -302,6 +304,7 @@ object QuoteImportExport {
                 description = "",
                 emoji = "\u2728",
                 quotes = quotes,
+                hasExplicitPoolColumn = name in poolsWithExplicitName,
             )
         }
     }

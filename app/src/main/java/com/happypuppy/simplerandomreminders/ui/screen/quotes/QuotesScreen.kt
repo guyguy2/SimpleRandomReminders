@@ -12,6 +12,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,30 +34,39 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.NotificationAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -65,6 +76,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +90,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -121,14 +139,19 @@ fun QuotesScreen(
     var addQuotePoolId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingQuote by remember { mutableStateOf<Quote?>(null) }
     var bulkPastePoolId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showImportDialog by rememberSaveable { mutableStateOf(false) }
+    var importDialogTargetPoolId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingImportTargetPoolId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingExportPool by remember { mutableStateOf<Pair<QuotePool, QuoteExportFormat>?>(null) }
 
     val importPoolLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
+        val targetPoolId = pendingImportTargetPoolId
+        pendingImportTargetPoolId = null
         if (uri != null) {
             val (fallbackName, extension) = resolveFileNameAndExtension(context, uri)
-            viewModel.importPoolFromUri(uri, fallbackName, extension)
+            viewModel.importPoolFromUri(uri, fallbackName, extension, targetPoolId = targetPoolId)
         }
     }
 
@@ -241,17 +264,9 @@ fun QuotesScreen(
         onAddAsReminder = onAddAsReminder,
         onUsePackAsRotatingReminder = onUsePackAsRotatingReminder,
         onCreatePoolClick = { showCreatePoolDialog = true },
-        onImportPoolClick = {
-            importPoolLauncher.launch(
-                arrayOf(
-                    "application/json",
-                    "text/csv",
-                    "text/comma-separated-values",
-                    "application/csv",
-                    "text/plain",
-                    "*/*",
-                ),
-            )
+        onImportPoolClick = { targetPoolId ->
+            importDialogTargetPoolId = targetPoolId
+            showImportDialog = true
         },
         onDownloadSampleCsvClick = { sampleCsvLauncher.launch("quote_pool_sample.csv") },
         onCopyPoolToClipboardClick = viewModel::requestCopyPoolToClipboard,
@@ -333,6 +348,34 @@ fun QuotesScreen(
         )
     }
 
+    if (showImportDialog) {
+        val targetPoolName = importDialogTargetPoolId
+            ?.let { id -> uiState.installedPools.firstOrNull { it.pool.id == id }?.pool?.name }
+        ImportPoolDialog(
+            targetPoolName = targetPoolName,
+            onDownloadSampleCsv = { sampleCsvLauncher.launch("quote_pool_sample.csv") },
+            onDismiss = {
+                showImportDialog = false
+                importDialogTargetPoolId = null
+            },
+            onChooseFile = {
+                pendingImportTargetPoolId = importDialogTargetPoolId
+                showImportDialog = false
+                importDialogTargetPoolId = null
+                importPoolLauncher.launch(
+                    arrayOf(
+                        "application/json",
+                        "text/csv",
+                        "text/comma-separated-values",
+                        "application/csv",
+                        "text/plain",
+                        "*/*",
+                    ),
+                )
+            },
+        )
+    }
+
     bulkPastePoolId?.let { poolId ->
         BulkPasteQuotesDialog(
             poolId = poolId,
@@ -363,7 +406,7 @@ internal fun QuotesScreenContent(
     onAddAsReminder: (String) -> Unit,
     onUsePackAsRotatingReminder: (categoryId: String, title: String, emoji: String) -> Unit,
     onCreatePoolClick: () -> Unit,
-    onImportPoolClick: () -> Unit,
+    onImportPoolClick: (targetPoolId: String?) -> Unit,
     onDownloadSampleCsvClick: () -> Unit,
     onCopyPoolToClipboardClick: (QuotePool) -> Unit,
     onEditPoolClick: (QuotePool) -> Unit,
@@ -417,7 +460,7 @@ internal fun QuotesScreenContent(
                         ) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.quotes_create_pool)) },
-                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.CreateNewFolder, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
                                     onCreatePoolClick()
@@ -425,15 +468,15 @@ internal fun QuotesScreenContent(
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.quotes_import_pool)) },
-                                leadingIcon = { Icon(Icons.Default.FileUpload, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.FileOpen, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
-                                    onImportPoolClick()
+                                    onImportPoolClick(null)
                                 },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.quotes_sample_csv)) },
-                                leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Default.TableChart, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
                                     onDownloadSampleCsvClick()
@@ -448,7 +491,7 @@ internal fun QuotesScreenContent(
             if (uiState.activeTab == QuotesTab.LIBRARY) {
                 FloatingActionButton(onClick = onCreatePoolClick) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = Icons.Default.CreateNewFolder,
                         contentDescription = stringResource(R.string.cd_quotes_new_pool),
                     )
                 }
@@ -583,6 +626,7 @@ internal fun QuotesScreenContent(
                         item(key = "quotes-library-empty") {
                             EmptyLibraryState(
                                 onCreatePool = onCreatePoolClick,
+                                onImportPool = { onImportPoolClick(null) },
                                 onBrowseBuiltIn = { onTabSelected(QuotesTab.BUILT_IN_PACKS) },
                             )
                         }
@@ -621,6 +665,9 @@ internal fun QuotesScreenContent(
                                     onBulkPaste = selected?.pool?.let { pool ->
                                         { onBulkPasteClick(pool.id) }
                                     },
+                                    onImportIntoPool = selected?.pool?.takeIf { !it.isBuiltIn }?.let { pool ->
+                                        { onImportPoolClick(pool.id) }
+                                    },
                                     onCopyToCustom = matchingBuiltInPack?.let { pack ->
                                         { onDuplicatePackClick(pack) }
                                     },
@@ -651,6 +698,7 @@ internal fun QuotesScreenContent(
                                     isCustom = !selectedPool.isBuiltIn,
                                     onAddQuote = { onAddQuoteClick(selectedPool.id) },
                                     onBulkPaste = { onBulkPasteClick(selectedPool.id) },
+                                    onImport = { onImportPoolClick(selectedPool.id) },
                                 )
                             }
                         } else {
@@ -710,7 +758,7 @@ private fun BuiltInStoreHeader(
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Download,
+                        imageVector = Icons.Default.LibraryAdd,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
@@ -838,7 +886,7 @@ private fun BuiltInPackStoreCard(
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Download,
+                            imageVector = Icons.Default.LibraryAdd,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -894,7 +942,7 @@ private fun QuoteCard(
                     onClick = onAddAsReminder,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null)
+                    Icon(Icons.Default.NotificationAdd, contentDescription = null)
                     Spacer(modifier = Modifier.width(AppSpacing.xs))
                     Text(stringResource(R.string.quotes_add_as_reminder))
                 }
@@ -930,6 +978,7 @@ private fun QuoteCard(
 @Composable
 private fun EmptyLibraryState(
     onCreatePool: () -> Unit,
+    onImportPool: () -> Unit,
     onBrowseBuiltIn: () -> Unit,
 ) {
     Column(
@@ -964,7 +1013,7 @@ private fun EmptyLibraryState(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp),
         ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(AppSpacing.sm))
             Text(stringResource(R.string.quotes_create_pool))
         }
@@ -974,18 +1023,30 @@ private fun EmptyLibraryState(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp),
         ) {
-            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(AppSpacing.sm))
             Text(stringResource(R.string.quotes_browse_built_in))
+        }
+        OutlinedButton(
+            onClick = onImportPool,
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp),
+        ) {
+            Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(AppSpacing.sm))
+            Text(stringResource(R.string.quotes_import_pool))
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmptyPoolState(
     isCustom: Boolean,
     onAddQuote: () -> Unit,
     onBulkPaste: () -> Unit,
+    onImport: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -1007,7 +1068,10 @@ private fun EmptyPoolState(
             textAlign = TextAlign.Center,
         )
         if (isCustom) {
-            Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+            ) {
                 FilledTonalButton(
                     onClick = onAddQuote,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
@@ -1023,6 +1087,14 @@ private fun EmptyPoolState(
                     Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(AppSpacing.xs))
                     Text(stringResource(R.string.quotes_bulk_paste))
+                }
+                OutlinedButton(
+                    onClick = onImport,
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(AppSpacing.xs))
+                    Text(stringResource(R.string.quotes_import))
                 }
             }
         }
@@ -1075,6 +1147,7 @@ private fun QuotePackBanner(
     onUseAsRotatingReminder: () -> Unit,
     onAddQuote: (() -> Unit)?,
     onBulkPaste: (() -> Unit)?,
+    onImportIntoPool: (() -> Unit)?,
     onCopyToCustom: (() -> Unit)?,
     onExportPool: ((QuoteExportFormat) -> Unit)?,
     onCopyAllToClipboard: (() -> Unit)?,
@@ -1177,6 +1250,11 @@ private fun QuotePackBanner(
             }
 
             if (selectedPool != null) {
+                val hasContentActions = (!selectedPool.isBuiltIn && (onAddQuote != null || onBulkPaste != null || onImportIntoPool != null)) ||
+                    (selectedPool.isBuiltIn && onCopyToCustom != null) ||
+                    onExportPool != null
+                val hasManagementActions = onEditPool != null || onDeletePool != null
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1185,55 +1263,47 @@ private fun QuotePackBanner(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (!selectedPool.isBuiltIn && onAddQuote != null) {
-                        IconButton(
+                        BannerTooltipIconButton(
+                            icon = Icons.Default.Add,
+                            label = stringResource(R.string.cd_quotes_add_quote),
                             onClick = onAddQuote,
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = stringResource(R.string.cd_quotes_add_quote),
-                            )
-                        }
+                        )
                     }
                     if (!selectedPool.isBuiltIn && onBulkPaste != null) {
-                        IconButton(
+                        BannerTooltipIconButton(
+                            icon = Icons.Default.ContentPaste,
+                            label = stringResource(R.string.cd_quotes_bulk_paste),
                             onClick = onBulkPaste,
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ContentPaste,
-                                contentDescription = stringResource(R.string.cd_quotes_bulk_paste),
-                            )
-                        }
+                        )
+                    }
+                    if (!selectedPool.isBuiltIn && onImportIntoPool != null) {
+                        BannerTooltipIconButton(
+                            icon = Icons.Default.FileOpen,
+                            label = stringResource(R.string.cd_quotes_import_pool),
+                            onClick = onImportIntoPool,
+                        )
                     }
                     if (selectedPool.isBuiltIn && onCopyToCustom != null) {
-                        IconButton(
+                        BannerTooltipIconButton(
+                            icon = Icons.Default.ContentCopy,
+                            label = stringResource(R.string.cd_quotes_copy_pool),
                             onClick = onCopyToCustom,
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = stringResource(R.string.cd_quotes_copy_pool),
-                            )
-                        }
+                        )
                     }
                     if (onExportPool != null) {
                         Box {
-                            IconButton(
+                            BannerTooltipIconButton(
+                                icon = Icons.Default.Upload,
+                                label = stringResource(R.string.cd_quotes_export_pool),
                                 onClick = { showExportMenu = true },
-                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Upload,
-                                    contentDescription = stringResource(R.string.cd_quotes_export_pool),
-                                )
-                            }
+                            )
                             DropdownMenu(
                                 expanded = showExportMenu,
                                 onDismissRequest = { showExportMenu = false },
                             ) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.quotes_export_json)) },
+                                    leadingIcon = { Icon(Icons.Default.DataObject, contentDescription = null) },
                                     onClick = {
                                         showExportMenu = false
                                         onExportPool(QuoteExportFormat.JSON)
@@ -1241,6 +1311,7 @@ private fun QuotePackBanner(
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.quotes_export_csv)) },
+                                    leadingIcon = { Icon(Icons.Default.TableChart, contentDescription = null) },
                                     onClick = {
                                         showExportMenu = false
                                         onExportPool(QuoteExportFormat.CSV)
@@ -1248,12 +1319,17 @@ private fun QuotePackBanner(
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.quotes_export_txt)) },
+                                    leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) },
                                     onClick = {
                                         showExportMenu = false
                                         onExportPool(QuoteExportFormat.TEXT)
                                     },
                                 )
                                 if (onCopyAllToClipboard != null) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = AppSpacing.xs),
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.quotes_copy_all)) },
                                         leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
@@ -1266,30 +1342,30 @@ private fun QuotePackBanner(
                             }
                         }
                     }
+                    if (hasContentActions && hasManagementActions) {
+                        VerticalDivider(
+                            modifier = Modifier
+                                .height(24.dp)
+                                .padding(horizontal = AppSpacing.xs),
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
                     if (onEditPool != null) {
-                        IconButton(
+                        BannerTooltipIconButton(
+                            icon = Icons.Default.Edit,
+                            label = stringResource(R.string.cd_quotes_edit_pool),
                             onClick = onEditPool,
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.cd_quotes_edit_pool),
-                            )
-                        }
+                        )
                     }
                     if (onDeletePool != null) {
-                        IconButton(
+                        BannerTooltipIconButton(
+                            icon = if (selectedPool.isBuiltIn) Icons.Default.DeleteOutline else Icons.Default.Delete,
+                            label = stringResource(
+                                if (selectedPool.isBuiltIn) R.string.cd_quotes_remove_pack else R.string.cd_quotes_delete_pool,
+                            ),
                             onClick = onDeletePool,
-                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (selectedPool.isBuiltIn) Icons.Default.DeleteOutline else Icons.Default.Delete,
-                                contentDescription = stringResource(
-                                    if (selectedPool.isBuiltIn) R.string.cd_quotes_remove_pack else R.string.cd_quotes_delete_pool,
-                                ),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                            tint = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }
@@ -1308,6 +1384,32 @@ private fun QuotePackBanner(
                 Spacer(modifier = Modifier.width(AppSpacing.sm))
                 Text(stringResource(R.string.quotes_use_pack_as_reminder))
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BannerTooltipIconButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tint: Color = LocalContentColor.current,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+            )
         }
     }
 }

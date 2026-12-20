@@ -150,4 +150,40 @@ class QuoteLibraryManagerTest {
         assertEquals(2, quoteRepo.getQuotesByCategoryOnce(existing.id).size)
         assertEquals(1, quoteRepo.currentPools().size)
     }
+
+    @Test
+    fun `mergeIntoPool merges non-duplicates into custom pool and returns null for built-in or missing`() = runTest {
+        val quoteRepo = FakeQuoteRepository()
+        val reminderRepo = FakeReminderRepository()
+        val prefs = FakePreferencesDataSource(UserPreferences(quotesOptInMigrated = true, quotesPackVersion = 2))
+        val loader = FakeBundledQuotesLoader(packs = listOf(stoicPack))
+        val manager = QuoteLibraryManager(quoteRepo, reminderRepo, prefs, loader)
+
+        manager.installBuiltInPack(QuotePoolCategory.STOIC)
+        val custom = manager.createCustomPool("Daily Focus", "\uD83C\uDFAF", "Work")
+        manager.addQuote(custom.id, "Stay steady", "Marcus")
+
+        val merged = manager.mergeIntoPool(
+            custom.id,
+            listOf(
+                Quote(text = "Stay steady", author = "Marcus", category = ""),
+                Quote(text = "Take a pause.", author = "", category = ""),
+            ),
+        )
+        val builtInResult = manager.mergeIntoPool(
+            QuotePoolCategory.STOIC,
+            listOf(Quote(text = "Nope", author = "", category = "")),
+        )
+        val missingResult = manager.mergeIntoPool(
+            "missing_pool",
+            listOf(Quote(text = "Nope", author = "", category = "")),
+        )
+
+        assertTrue(merged != null && merged.mergedIntoExisting)
+        assertEquals(1, merged!!.addedCount)
+        assertEquals(custom.id, merged.pool.id)
+        assertEquals(2, quoteRepo.getQuotesByCategoryOnce(custom.id).size)
+        assertEquals(null, builtInResult)
+        assertEquals(null, missingResult)
+    }
 }

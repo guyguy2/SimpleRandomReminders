@@ -242,12 +242,14 @@ class QuotesViewModel @Inject constructor(
         uri: Uri,
         fallbackName: String = "Imported Pool",
         fileExtension: String = "",
-    ) = importPoolFromUriString(uri.toString(), fallbackName, fileExtension)
+        targetPoolId: String? = null,
+    ) = importPoolFromUriString(uri.toString(), fallbackName, fileExtension, targetPoolId)
 
     fun importPoolFromUriString(
         uriString: String,
         fallbackName: String = "Imported Pool",
         fileExtension: String = "",
+        targetPoolId: String? = null,
     ) {
         viewModelScope.launch {
             runCatching {
@@ -260,7 +262,16 @@ class QuotesViewModel @Inject constructor(
                         fileExtension = fileExtension,
                     )
                     val imported = parsedList.map { parsed ->
-                        quoteLibraryManager.importOrMergePool(parsed)
+                        val directMerge = if (
+                            targetPoolId != null &&
+                            parsedList.size == 1 &&
+                            !parsed.hasExplicitPoolColumn
+                        ) {
+                            quoteLibraryManager.mergeIntoPool(targetPoolId, parsed.quotes)
+                        } else {
+                            null
+                        }
+                        directMerge ?: quoteLibraryManager.importOrMergePool(parsed)
                     }
                     imported
                 }

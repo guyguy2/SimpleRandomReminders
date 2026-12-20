@@ -32,8 +32,8 @@ enum class SettingsErrorType {
 
 sealed interface SettingsEvent {
     data class ExportPdfSuccess(val count: Int) : SettingsEvent
-    data class ExportJsonSuccess(val count: Int) : SettingsEvent
-    data class ImportJsonSuccess(val count: Int) : SettingsEvent
+    data class ExportJsonSuccess(val count: Int, val poolCount: Int = 0) : SettingsEvent
+    data class ImportJsonSuccess(val count: Int, val poolCount: Int = 0) : SettingsEvent
     data class Error(val type: SettingsErrorType) : SettingsEvent
 }
 
@@ -119,10 +119,10 @@ class SettingsViewModel @Inject constructor(
                         ),
                         outputUri = uriString,
                     )
-                    reminders.size
+                    reminders.size to customPools.size
                 }
-            }.onSuccess { count ->
-                _events.send(SettingsEvent.ExportJsonSuccess(count))
+            }.onSuccess { (count, poolCount) ->
+                _events.send(SettingsEvent.ExportJsonSuccess(count = count, poolCount = poolCount))
             }.onFailure {
                 _events.send(SettingsEvent.Error(SettingsErrorType.EXPORT_JSON_FAILED))
             }
@@ -140,10 +140,13 @@ class SettingsViewModel @Inject constructor(
                         .map { it.id }
                         .toSet()
 
+                    var importedPoolCount = 0
                     payload.installedBuiltInPackIds
                         .filter { it !in existingBuiltInIds }
                         .forEach { packId ->
-                            quoteLibraryManager.installBuiltInPack(packId)
+                            if (quoteLibraryManager.installBuiltInPack(packId)) {
+                                importedPoolCount++
+                            }
                         }
 
                     payload.customPools.forEach { pool ->
@@ -152,6 +155,7 @@ class SettingsViewModel @Inject constructor(
                             .map { it.copy(id = 0, category = pool.id) }
                         if (pool.id !in existingPools) {
                             quoteRepository.installOrReplacePool(pool.copy(isBuiltIn = false), poolQuotes)
+                            importedPoolCount++
                         } else if (existingPools[pool.id]?.isBuiltIn == false) {
                             // Merge non-duplicate quotes into an existing custom pool
                             val existingKeys = quoteRepository.getQuotesByCategoryOnce(pool.id)
@@ -162,15 +166,16 @@ class SettingsViewModel @Inject constructor(
                             }
                             if (newQuotes.isNotEmpty()) {
                                 quoteRepository.seedQuotes(newQuotes)
+                                importedPoolCount++
                             }
                         }
                     }
 
                     payload.reminders.forEach { reminderRepository.insertReminder(it) }
-                    payload.reminders.size
+                    payload.reminders.size to importedPoolCount
                 }
-            }.onSuccess { count ->
-                _events.send(SettingsEvent.ImportJsonSuccess(count))
+            }.onSuccess { (count, poolCount) ->
+                _events.send(SettingsEvent.ImportJsonSuccess(count = count, poolCount = poolCount))
             }.onFailure {
                 _events.send(SettingsEvent.Error(SettingsErrorType.IMPORT_JSON_FAILED))
             }

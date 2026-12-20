@@ -45,6 +45,7 @@ fun YappNavGraph(
         composable<YappRoute.Settings> {
             SettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToQuotes = { navController.navigate(YappRoute.Quotes) },
             )
         }
         composable<YappRoute.Quotes> {

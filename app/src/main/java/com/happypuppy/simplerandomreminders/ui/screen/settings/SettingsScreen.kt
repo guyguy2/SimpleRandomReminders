@@ -26,7 +26,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Star
@@ -78,6 +79,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToQuotes: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -95,16 +97,44 @@ fun SettingsScreen(
                     event.count,
                     event.count,
                 )
-                is SettingsEvent.ExportJsonSuccess -> resources.getQuantityString(
-                    R.plurals.settings_export_json_success,
-                    event.count,
-                    event.count,
-                )
-                is SettingsEvent.ImportJsonSuccess -> resources.getQuantityString(
-                    R.plurals.settings_import_json_success,
-                    event.count,
-                    event.count,
-                )
+                is SettingsEvent.ExportJsonSuccess -> if (event.poolCount > 0) {
+                    val remindersPart = resources.getQuantityString(
+                        R.plurals.settings_reminder_count,
+                        event.count,
+                        event.count,
+                    )
+                    val poolsPart = resources.getQuantityString(
+                        R.plurals.settings_custom_pool_count,
+                        event.poolCount,
+                        event.poolCount,
+                    )
+                    resources.getString(R.string.settings_export_json_with_pools_success, remindersPart, poolsPart)
+                } else {
+                    resources.getQuantityString(
+                        R.plurals.settings_export_json_success,
+                        event.count,
+                        event.count,
+                    )
+                }
+                is SettingsEvent.ImportJsonSuccess -> if (event.poolCount > 0) {
+                    val remindersPart = resources.getQuantityString(
+                        R.plurals.settings_reminder_count,
+                        event.count,
+                        event.count,
+                    )
+                    val poolsPart = resources.getQuantityString(
+                        R.plurals.settings_pool_count,
+                        event.poolCount,
+                        event.poolCount,
+                    )
+                    resources.getString(R.string.settings_import_json_with_pools_success, remindersPart, poolsPart)
+                } else {
+                    resources.getQuantityString(
+                        R.plurals.settings_import_json_success,
+                        event.count,
+                        event.count,
+                    )
+                }
                 is SettingsEvent.Error -> when (event.type) {
                     SettingsErrorType.EXPORT_PDF_FAILED -> resources.getString(R.string.settings_error_export_pdf)
                     SettingsErrorType.EXPORT_JSON_FAILED -> resources.getString(R.string.settings_error_export_json)
@@ -145,6 +175,7 @@ fun SettingsScreen(
         onExportPdf = { pdfLauncher.launch("reminders.pdf") },
         onExportJson = { jsonExportLauncher.launch("reminders_backup.json") },
         onImportJson = { jsonImportLauncher.launch(arrayOf("application/json")) },
+        onNavigateToQuotes = onNavigateToQuotes,
         onOpenPrivacyPolicy = {
             val url = resources.getString(R.string.settings_privacy_policy_url)
             try {
@@ -194,6 +225,7 @@ internal fun SettingsScreenContent(
     onExportPdf: () -> Unit,
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
+    onNavigateToQuotes: () -> Unit = {},
     onOpenPrivacyPolicy: () -> Unit,
     onRateApp: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -395,10 +427,20 @@ internal fun SettingsScreenContent(
                                 modifier = Modifier.padding(horizontal = AppSpacing.lg),
                             )
                             SettingsActionRow(
-                                icon = Icons.Default.FileDownload,
+                                icon = Icons.Default.FileOpen,
                                 title = stringResource(R.string.settings_import_json),
                                 subtitle = stringResource(R.string.settings_import_json_subtitle),
                                 onClick = onImportJson,
+                            )
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = AppSpacing.lg),
+                            )
+                            SettingsActionRow(
+                                icon = Icons.Default.FormatQuote,
+                                title = stringResource(R.string.quotes_title),
+                                subtitle = stringResource(R.string.settings_quote_pools_subtitle),
+                                onClick = onNavigateToQuotes,
                             )
                         }
                     }

@@ -159,7 +159,7 @@
     <string name="quotes_create_pool">New Pool</string>
     <string name="quotes_browse_built_in">Browse Built-in Packs</string>
     <string name="quotes_pool_empty_title">This pool is empty</string>
-    <string name="quotes_pool_empty_subtitle">Add a quote or bulk-paste several lines to start rotating them.</string>
+    <string name="quotes_pool_empty_subtitle">Add a quote, bulk-paste lines, or import a JSON, CSV, or TXT file.</string>
     <string name="quotes_install_pack">Install</string>
     <string name="quotes_remove_pack">Remove</string>
     <string name="quotes_install_all">Install All</string>
@@ -168,6 +168,7 @@
     <string name="quotes_copy_to_custom">Copy to Custom</string>
     <string name="quotes_add_quote">Add Quote</string>
     <string name="quotes_bulk_paste">Bulk Paste</string>
+    <string name="quotes_import">Import</string>
     <string name="quotes_import_pool">Import Pool</string>
     <string name="quotes_sample_csv">Download Sample CSV</string>
     <string name="quotes_export_json">Export JSON</string>
@@ -183,6 +184,7 @@
     <string name="cd_quotes_more_options">More quote pool options</string>
     <string name="cd_quotes_add_quote">Add quote</string>
     <string name="cd_quotes_bulk_paste">Bulk paste quotes</string>
+    <string name="cd_quotes_import_pool">Import quotes from file</string>
     <string name="cd_quotes_export_pool">Export pool</string>
     <string name="cd_quotes_edit_pool">Edit pool</string>
     <string name="cd_quotes_delete_pool">Delete pool</string>
@@ -206,6 +208,18 @@
     <string name="quotes_dialog_quote_author">Author (optional)</string>
     <string name="quotes_dialog_quote_text_error">Enter quote text</string>
     <string name="quotes_dialog_bulk_title">Bulk Paste Quotes</string>
+    <string name="quotes_dialog_import_title">Import Quote Pool</string>
+    <string name="quotes_dialog_import_into_title">Import into &#8220;%1$s&#8221;</string>
+    <string name="quotes_dialog_import_intro">Choose a JSON, CSV, or TXT file from your device.</string>
+    <string name="quotes_dialog_import_json_label">JSON</string>
+    <string name="quotes_dialog_import_json_desc">Exported pool file with name, description, emoji, and quotes.</string>
+    <string name="quotes_dialog_import_csv_label">CSV</string>
+    <string name="quotes_dialog_import_csv_desc">Columns: text, author, and optional pool (to import multiple pools at once).</string>
+    <string name="quotes_dialog_import_txt_label">TXT</string>
+    <string name="quotes_dialog_import_txt_desc">One quote per line, optional \" - Author\", and optional \"# Pool Name\" header.</string>
+    <string name="quotes_dialog_import_merge_note">Duplicates are skipped. Matching custom pool names merge automatically.</string>
+    <string name="quotes_dialog_import_target_note">Single-pool files merge directly into this pool (duplicates skipped). CSVs with a pool column still import by pool name.</string>
+    <string name="quotes_action_choose_file">Choose File</string>
     <string name="quotes_dialog_bulk_hint">One quote per line. Optionally end a line with \" - Author\" or \" &#8212; Author\".</string>
     <string name="quotes_dialog_bulk_placeholder">Stay curious &#8212; Walt Disney\nProgress, not perfection.</string>
     <plurals name="quotes_dialog_bulk_count">
@@ -267,6 +281,7 @@
     <string name="settings_export_json_subtitle">Back up reminders and custom quote pools</string>
     <string name="settings_import_json">Import from JSON</string>
     <string name="settings_import_json_subtitle">Restore reminders and quote pools from backup</string>
+    <string name="settings_quote_pools_subtitle">Import or export individual pools (JSON, CSV, TXT)</string>
     <string name="settings_section_about">About</string>
     <string name="settings_version_format">Version %1$s</string>
     <string name="settings_privacy_summary">Privacy first &#8211; all data stays on your device</string>
@@ -281,6 +296,20 @@
         <item quantity="one">Exported %1$d reminder to PDF</item>
         <item quantity="other">Exported %1$d reminders to PDF</item>
     </plurals>
+    <plurals name="settings_reminder_count">
+        <item quantity="one">%1$d reminder</item>
+        <item quantity="other">%1$d reminders</item>
+    </plurals>
+    <plurals name="settings_custom_pool_count">
+        <item quantity="one">%1$d custom pool</item>
+        <item quantity="other">%1$d custom pools</item>
+    </plurals>
+    <plurals name="settings_pool_count">
+        <item quantity="one">%1$d pool</item>
+        <item quantity="other">%1$d pools</item>
+    </plurals>
+    <string name="settings_export_json_with_pools_success">Exported %1$s and %2$s to JSON</string>
+    <string name="settings_import_json_with_pools_success">Imported %1$s and %2$s</string>
     <plurals name="settings_export_json_success">
         <item quantity="one">Exported %1$d reminder to JSON</item>
         <item quantity="other">Exported %1$d reminders to JSON</item>

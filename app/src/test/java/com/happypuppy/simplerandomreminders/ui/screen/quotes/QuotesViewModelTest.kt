@@ -231,4 +231,93 @@ class QuotesViewModelTest {
         val written = exporter.writtenTexts["content://test/sample.csv"]
         assertTrue(written != null && written.startsWith("text,author,pool"))
     }
+
+    @Test
+    fun `importPoolFromUriString with targetPoolId merges single-pool CSV directly regardless of filename`() = runTest {
+        val existing = QuotePool(id = "custom_focus", name = "Daily Focus", emoji = "\uD83C\uDFAF", isBuiltIn = false)
+        repo.seedPools(listOf(existing))
+        repo.seed(listOf(quote(1, text = "Do the work", author = "Pressfield", category = existing.id)))
+        exporter.readTextResult = "text,author\nDo the work,Pressfield\nStart small,Ada\n"
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.importPoolFromUriString(
+                uriString = "content://test/random_notes.csv",
+                fallbackName = "random notes",
+                fileExtension = "csv",
+                targetPoolId = existing.id,
+            )
+            assertEquals(QuotesEvent.PoolMerged("Daily Focus", 1), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(1, repo.currentPools().size)
+        assertEquals(2, repo.getQuotesByCategoryOnce(existing.id).size)
+    }
+
+    @Test
+    fun `importPoolFromUriString with targetPoolId merges JSON directly into target pool`() = runTest {
+        val existing = QuotePool(id = "custom_focus", name = "Daily Focus", emoji = "\uD83C\uDFAF", isBuiltIn = false)
+        repo.seedPools(listOf(existing))
+        exporter.readTextResult = """{"name":"Other Name","quotes":[{"text":"Stay curious","author":"Walt"}]}"""
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.importPoolFromUriString(
+                uriString = "content://test/other.json",
+                fallbackName = "other",
+                fileExtension = "json",
+                targetPoolId = existing.id,
+            )
+            assertEquals(QuotesEvent.PoolMerged("Daily Focus", 1), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(1, repo.currentPools().size)
+        assertEquals(1, repo.getQuotesByCategoryOnce(existing.id).size)
+    }
+
+    @Test
+    fun `importPoolFromUriString with targetPoolId still routes CSV with explicit pool column by pool name`() = runTest {
+        val existing = QuotePool(id = "custom_focus", name = "Daily Focus", emoji = "\uD83C\uDFAF", isBuiltIn = false)
+        repo.seedPools(listOf(existing))
+        exporter.readTextResult = "text,author,pool\nStay calm,Seneca,Stoic Notes\nStart small,,Habits\n"
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.importPoolFromUriString(
+                uriString = "content://test/pools.csv",
+                fallbackName = "pools",
+                fileExtension = "csv",
+                targetPoolId = existing.id,
+            )
+            assertEquals(QuotesEvent.PoolsImported(poolCount = 2, quoteCount = 2), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(3, repo.currentPools().size)
+        assertEquals(0, repo.getQuotesByCategoryOnce(existing.id).size)
+    }
+
+    @Test
+    fun `importPoolFromUriString with targetPoolId honors explicit pool column even for single-pool CSV`() = runTest {
+        val existing = QuotePool(id = "custom_focus", name = "Daily Focus", emoji = "\uD83C\uDFAF", isBuiltIn = false)
+        repo.seedPools(listOf(existing))
+        exporter.readTextResult = "text,author,pool\nStay calm,Seneca,Stoic Notes\n"
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.importPoolFromUriString(
+                uriString = "content://test/stoic.csv",
+                fallbackName = "stoic",
+                fileExtension = "csv",
+                targetPoolId = existing.id,
+            )
+            assertEquals(QuotesEvent.PoolImported("Stoic Notes", 1), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(2, repo.currentPools().size)
+        assertEquals(0, repo.getQuotesByCategoryOnce(existing.id).size)
+    }
 }

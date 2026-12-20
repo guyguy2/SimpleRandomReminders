@@ -148,7 +148,26 @@ class QuoteImportExportTest {
         assertEquals(2, imported.size)
         assertEquals("Daily Focus", imported[0].name)
         assertEquals(2, imported[0].quotes.size)
+        assertTrue(imported[0].hasExplicitPoolColumn)
         assertEquals("Stoic Notes", imported[1].name)
         assertEquals(1, imported[1].quotes.size)
+        assertTrue(imported[1].hasExplicitPoolColumn)
+    }
+
+    @Test
+    fun `hasExplicitPoolColumn is false without pool column or when pool cells are blank`() {
+        val noPoolCol = QuoteImportExport.parseImportedPools(
+            "text,author\nKeep going,Ada\n",
+            fallbackName = "Sheet",
+            fileExtension = "csv",
+        ).single()
+        val blankPoolCol = QuoteImportExport.parseImportedPools(
+            "text,author,pool\nKeep going,Ada,\n",
+            fallbackName = "Sheet",
+            fileExtension = "csv",
+        ).single()
+
+        assertEquals(false, noPoolCol.hasExplicitPoolColumn)
+        assertEquals(false, blankPoolCol.hasExplicitPoolColumn)
     }
 }

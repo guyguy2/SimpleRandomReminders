@@ -128,13 +128,19 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `exportJson success emits ExportJsonSuccess with reminder count`() = runTest {
+    fun `exportJson success emits ExportJsonSuccess with reminder and custom pool counts`() = runTest {
         repo.seed(listOf(reminder(3, "hydrate")))
+        quoteRepo.seedPools(
+            listOf(
+                QuotePool(id = "custom_calm", name = "Calm", isBuiltIn = false),
+                QuotePool(id = "stoic", name = "Stoic", isBuiltIn = true),
+            ),
+        )
         val vm = viewModel()
 
         vm.events.test {
             vm.exportJson(testUri)
-            assertEquals(SettingsEvent.ExportJsonSuccess(1), awaitItem())
+            assertEquals(SettingsEvent.ExportJsonSuccess(count = 1, poolCount = 1), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
 
@@ -202,7 +208,7 @@ class SettingsViewModelTest {
 
         vm.events.test {
             vm.importJson(testUri)
-            assertEquals(SettingsEvent.ImportJsonSuccess(1), awaitItem())
+            assertEquals(SettingsEvent.ImportJsonSuccess(count = 1, poolCount = 1), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
 
