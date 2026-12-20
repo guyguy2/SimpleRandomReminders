@@ -38,6 +38,7 @@ fun YappNavGraph(
                 presetId = route.presetId,
                 initialQuoteCategory = route.initialQuoteCategory,
                 initialEmoji = route.initialEmoji,
+                onManageQuotePools = { navController.navigate(YappRoute.Quotes) },
                 onNavigateBack = { navController.popBackStack() },
             )
         }

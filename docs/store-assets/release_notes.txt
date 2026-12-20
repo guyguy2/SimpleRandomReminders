@@ -1,5 +1,6 @@
-Initial release of Simple Random Reminders:
-- Schedule custom reminders at random times (1-9x/day) within your chosen window and active days
-- 7 bundled offline quote packs (145 quotes) with 1-tap rotating quote reminders
-- 10 Quick Presets, color coding, optional emoji icons, and yes/no notification action items
-- Home screen widget, JSON backup, PDF export, and Material 3 Light/Dark themes
+What's new in 1.1.0:
+- Build custom quote pools with your own emoji, name, and description, and edit or delete quotes anytime
+- Opt-in built-in packs: install only the 7 offline packs you want (145 quotes), remove anytime, or copy one to customize
+- Smart no-repeat shuffle cycles through every quote in a pool before repeating
+- Import & export pools as CSV (with sample template & smart merge), JSON, or TXT, plus one-tap clipboard paste
+- Custom quote pools now included in JSON app backups

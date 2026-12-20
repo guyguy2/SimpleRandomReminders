@@ -5,12 +5,16 @@ import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.data.quotes.BundledQuotesLoader
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePack
+import com.happypuppy.simplerandomreminders.domain.model.QuotePool
+import com.happypuppy.simplerandomreminders.domain.quotes.QuoteExportFormat
+import com.happypuppy.simplerandomreminders.domain.quotes.QuoteLibraryManager
 import com.happypuppy.simplerandomreminders.fake.FakeBundledQuotesLoader
 import com.happypuppy.simplerandomreminders.fake.FakePreferencesDataSource
 import com.happypuppy.simplerandomreminders.fake.FakeQuoteRepository
+import com.happypuppy.simplerandomreminders.fake.FakeReminderBackupExporter
+import com.happypuppy.simplerandomreminders.fake.FakeReminderRepository
 import com.happypuppy.simplerandomreminders.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,183 +29,206 @@ class QuotesViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repo = FakeQuoteRepository()
+    private val reminderRepo = FakeReminderRepository()
+    private val exporter = FakeReminderBackupExporter()
 
     private fun quote(
         id: Long,
         text: String = "quote-$id",
         author: String = "author-$id",
-        category: String = "General",
+        category: String = "custom_general",
     ) = Quote(id = id, text = text, author = author, category = category)
 
     private fun viewModel(
         prefs: FakePreferencesDataSource = FakePreferencesDataSource(
             UserPreferences(
-                quotesSeeded = true,
+                quotesOptInMigrated = true,
                 quotesPackVersion = BundledQuotesLoader.CURRENT_PACK_VERSION,
             ),
         ),
         loader: FakeBundledQuotesLoader = FakeBundledQuotesLoader(),
-    ) = QuotesViewModel(
-        quoteRepository = repo,
-        preferencesDataStore = prefs,
-        bundledQuotesLoader = loader,
-    )
+    ): QuotesViewModel {
+        val manager = QuoteLibraryManager(
+            quoteRepository = repo,
+            reminderRepository = reminderRepo,
+            preferencesDataStore = prefs,
+            bundledQuotesLoader = loader,
+        )
+        return QuotesViewModel(
+            quoteRepository = repo,
+            quoteLibraryManager = manager,
+            backupExporter = exporter,
+        )
+    }
 
     @Test
-    fun `uiState lists all quotes and distinct categories when unfiltered`() = runTest {
+    fun `fresh install starts with empty library and exposes available built-in packs`() = runTest {
+        val pack = QuotePack("stoic", "Stoic Wisdom", "Resilience", "\uD83C\uDFDB\uFE0F", listOf(quote(1, category = "stoic")))
+        val vm = viewModel(
+            prefs = FakePreferencesDataSource(UserPreferences()),
+            loader = FakeBundledQuotesLoader(packs = listOf(pack)),
+        )
+
+        vm.uiState.test {
+            val state = expectMostRecentItem()
+            assertTrue(state.isLoaded)
+            assertTrue(state.installedPools.isEmpty())
+            assertEquals(1, state.availablePacks.size)
+            assertEquals("stoic", state.availablePacks.first().id)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `installPack and removeBuiltInPack toggle pool in library`() = runTest {
+        val pack = QuotePack("stoic", "Stoic Wisdom", "Resilience", "\uD83C\uDFDB\uFE0F", listOf(quote(0, text = "Be calm", category = "stoic")))
+        val vm = viewModel(loader = FakeBundledQuotesLoader(packs = listOf(pack)))
+
+        vm.installPack(pack)
+        vm.uiState.test {
+            val installed = expectMostRecentItem()
+            assertEquals(listOf("stoic"), installed.installedPools.map { it.pool.id })
+            assertEquals(1, installed.quotes.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        vm.removeBuiltInPack("stoic", "Stoic Wisdom")
+        vm.uiState.test {
+            val removed = expectMostRecentItem()
+            assertTrue(removed.installedPools.isEmpty())
+            assertTrue(removed.quotes.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `createCustomPool selects it and switches to library tab`() = runTest {
+        val vm = viewModel()
+        vm.onTabSelected(QuotesTab.BUILT_IN_PACKS)
+        vm.createCustomPool("Morning Pep", "\u2600\uFE0F", "Start strong")
+
+        vm.uiState.test {
+            val state = expectMostRecentItem()
+            assertEquals(QuotesTab.LIBRARY, state.activeTab)
+            assertEquals("custom_morning_pep", state.selectedCategory)
+            assertEquals("Morning Pep", state.selectedPoolWithCount?.pool?.name)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `search query filters by text and author within selected pool or all pools`() = runTest {
+        repo.seedPools(
+            listOf(
+                QuotePool(id = "kindness", name = "Kindness"),
+                QuotePool(id = "motivation", name = "Motivation"),
+            ),
+        )
         repo.seed(
             listOf(
-                quote(1, text = "be kind", category = "Kindness"),
-                quote(2, text = "keep going", category = "Motivation"),
-                quote(3, text = "breathe", category = "Kindness"),
+                quote(1, text = "walk gently", author = "Ada", category = "kindness"),
+                quote(2, text = "run hard", author = "Bob", category = "motivation"),
+                quote(3, text = "rest well", author = "Ada Lovelace", category = "kindness"),
             ),
         )
         val vm = viewModel()
-
-        vm.uiState.test {
-            val state = expectMostRecentItem()
-            assertEquals(listOf(1L, 2L, 3L), state.quotes.map { it.id })
-            assertEquals(listOf("Kindness", "Motivation"), state.categories)
-            assertNull(state.selectedCategory)
-            assertEquals("", state.searchQuery)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `onCategorySelected filters quotes to that category and exposes selectedPack`() = runTest {
-        val kindnessQuotes = listOf(quote(1, category = "kindness"), quote(3, category = "kindness"))
-        val motivationQuotes = listOf(quote(2, category = "motivation"))
-        repo.seed(kindnessQuotes + motivationQuotes)
-        val loader = FakeBundledQuotesLoader(
-            packs = listOf(
-                QuotePack("kindness", "Kindness", "Be kind", "\u2764\uFE0F", kindnessQuotes),
-                QuotePack("motivation", "Motivation", "Keep going", "\uD83D\uDE80", motivationQuotes),
-            ),
-        )
-        val vm = viewModel(loader = loader)
-        vm.onCategorySelected("kindness")
-
-        vm.uiState.test {
-            val state = expectMostRecentItem()
-            assertEquals("kindness", state.selectedCategory)
-            assertEquals("Kindness", state.selectedPack?.name)
-            assertEquals(2, state.packs.size)
-            assertEquals(listOf(1L, 3L), state.quotes.map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `onCategorySelected null clears category filter`() = runTest {
-        repo.seed(listOf(quote(1, category = "A"), quote(2, category = "B")))
-        val vm = viewModel()
-        vm.onCategorySelected("A")
         vm.onCategorySelected(null)
-
-        vm.uiState.test {
-            val state = expectMostRecentItem()
-            assertNull(state.selectedCategory)
-            assertNull(state.selectedPack)
-            assertEquals(2, state.quotes.size)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `search query filters by text and author and takes precedence over category`() = runTest {
-        repo.seed(
-            listOf(
-                quote(1, text = "walk gently", author = "Ada", category = "Kindness"),
-                quote(2, text = "run hard", author = "Bob", category = "Motivation"),
-                quote(3, text = "rest well", author = "Ada Lovelace", category = "Kindness"),
-            ),
-        )
-        val vm = viewModel()
-        // Category would only leave Kindness; search for author "Ada" must win.
-        vm.onCategorySelected("Motivation")
         vm.onSearchQueryChanged("ada")
 
         vm.uiState.test {
             val state = expectMostRecentItem()
-            assertEquals("ada", state.searchQuery)
             assertEquals(listOf(1L, 3L), state.quotes.map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
-    }
 
-    @Test
-    fun `clearing search query restores category filter`() = runTest {
-        repo.seed(
-            listOf(
-                quote(1, text = "alpha", category = "A"),
-                quote(2, text = "beta", category = "B"),
-            ),
-        )
-        val vm = viewModel()
-        vm.onCategorySelected("B")
-        vm.onSearchQueryChanged("alpha")
         vm.onSearchQueryChanged("")
-
+        vm.onCategorySelected("motivation")
         vm.uiState.test {
             val state = expectMostRecentItem()
-            assertEquals("", state.searchQuery)
-            assertEquals("B", state.selectedCategory)
+            assertEquals("motivation", state.selectedCategory)
             assertEquals(listOf(2L), state.quotes.map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `seeds bundled quotes when quotesPackVersion is outdated`() = runTest {
-        val bundled = listOf(
-            Quote(text = "seed one", author = "A", category = "C1"),
-            Quote(text = "seed two", author = "B", category = "C2"),
-        )
-        val loader = FakeBundledQuotesLoader(bundled)
-        val prefs = FakePreferencesDataSource(UserPreferences(quotesSeeded = false, quotesPackVersion = 0))
+    fun `importPoolFromUriString parses text file into new custom pool and emits event`() = runTest {
+        exporter.readTextResult = "# Focus Notes\nBreathe deeply\nTake one step - Seneca"
+        val vm = viewModel()
 
-        viewModel(prefs = prefs, loader = loader)
+        vm.events.test {
+            vm.importPoolFromUriString("content://test/focus.txt", "focus")
+            val event = awaitItem()
+            assertEquals(QuotesEvent.PoolImported("Focus Notes", 2), event)
+            cancelAndIgnoreRemainingEvents()
+        }
 
-        assertEquals(1, loader.loadCount)
-        assertEquals(1, repo.replaceCalls.size)
-        assertEquals(listOf("seed one", "seed two"), repo.currentQuotes().map { it.text })
-        assertEquals(BundledQuotesLoader.CURRENT_PACK_VERSION, prefs.preferences.first().quotesPackVersion)
-        assertTrue(prefs.preferences.first().quotesSeeded)
+        assertEquals(1, repo.currentPools().size)
+        assertEquals(2, repo.currentQuotes().size)
     }
 
     @Test
-    fun `replaces legacy quotes when upgrading from v1 quotesSeeded to newer quotesPackVersion`() = runTest {
-        repo.seed(listOf(quote(10, text = "legacy quote")))
-        val bundled = listOf(
-            Quote(text = "fresh stoic quote", author = "Seneca", category = "stoic"),
-        )
-        val loader = FakeBundledQuotesLoader(bundled)
-        val prefs = FakePreferencesDataSource(UserPreferences(quotesSeeded = true, quotesPackVersion = 0))
+    fun `exportPoolToUriString writes JSON format and emits PoolExported`() = runTest {
+        val pool = QuotePool(id = "custom_focus", name = "Focus", emoji = "\uD83C\uDFAF", isBuiltIn = false)
+        repo.seedPools(listOf(pool))
+        repo.seed(listOf(quote(1, text = "Do the work", author = "Pressfield", category = pool.id)))
+        val vm = viewModel()
 
-        viewModel(prefs = prefs, loader = loader)
+        vm.events.test {
+            vm.exportPoolToUriString(pool, "content://test/focus.json", QuoteExportFormat.JSON)
+            assertEquals(QuotesEvent.PoolExported, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
 
-        assertEquals(1, repo.replaceCalls.size)
-        assertEquals(listOf("fresh stoic quote"), repo.currentQuotes().map { it.text })
-        assertEquals(BundledQuotesLoader.CURRENT_PACK_VERSION, prefs.preferences.first().quotesPackVersion)
+        val written = exporter.writtenTexts["content://test/focus.json"]
+        assertTrue(written != null && written.contains("Do the work"))
+        assertNull(exporter.writeTextError)
     }
 
     @Test
-    fun `does not re-seed when quotesPackVersion is current and repository is non-empty`() = runTest {
-        repo.seed(listOf(quote(10, text = "already there")))
-        val loader = FakeBundledQuotesLoader(
-            listOf(Quote(text = "should not appear", author = "X", category = "Y")),
-        )
-        val prefs = FakePreferencesDataSource(
-            UserPreferences(
-                quotesSeeded = true,
-                quotesPackVersion = BundledQuotesLoader.CURRENT_PACK_VERSION,
-            ),
-        )
+    fun `importPoolFromUriString imports multi-pool CSV and emits PoolsImported`() = runTest {
+        exporter.readTextResult = "quote,author,pool\nStay calm,Seneca,Stoic Notes\nStart small,,Habits\nBe steady,Marcus,Stoic Notes\n"
+        val vm = viewModel()
 
-        viewModel(prefs = prefs, loader = loader)
+        vm.events.test {
+            vm.importPoolFromUriString("content://test/pools.csv", "pools", fileExtension = "csv")
+            assertEquals(QuotesEvent.PoolsImported(poolCount = 2, quoteCount = 3), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
 
-        assertTrue(repo.replaceCalls.isEmpty())
-        assertEquals(listOf("already there"), repo.currentQuotes().map { it.text })
+        assertEquals(2, repo.currentPools().size)
+        assertEquals(3, repo.currentQuotes().size)
+    }
+
+    @Test
+    fun `importPoolFromUriString merges into matching custom pool and emits PoolMerged`() = runTest {
+        val existing = QuotePool(id = "custom_focus", name = "Focus", emoji = "\uD83C\uDFAF", isBuiltIn = false)
+        repo.seedPools(listOf(existing))
+        repo.seed(listOf(quote(1, text = "Do the work", author = "Pressfield", category = existing.id)))
+        exporter.readTextResult = "text,author\nDo the work,Pressfield\nKeep it simple,\n"
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.importPoolFromUriString("content://test/Focus.csv", "Focus", fileExtension = "csv")
+            assertEquals(QuotesEvent.PoolMerged("Focus", 1), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(1, repo.currentPools().size)
+        assertEquals(2, repo.getQuotesByCategoryOnce(existing.id).size)
+    }
+
+    @Test
+    fun `saveSampleCsvToUriString writes template and emits SampleCsvSaved`() = runTest {
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.saveSampleCsvToUriString("content://test/sample.csv")
+            assertEquals(QuotesEvent.SampleCsvSaved, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val written = exporter.writtenTexts["content://test/sample.csv"]
+        assertTrue(written != null && written.startsWith("text,author,pool"))
     }
 }

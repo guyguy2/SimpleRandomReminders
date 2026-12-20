@@ -3,6 +3,8 @@ package com.happypuppy.simplerandomreminders.util
 import android.content.Context
 import android.net.Uri
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
+import com.happypuppy.simplerandomreminders.domain.model.Quote
+import com.happypuppy.simplerandomreminders.domain.model.QuotePool
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import kotlinx.serialization.Serializable
@@ -30,9 +32,38 @@ data class ActionItemBackup(
 )
 
 @Serializable
+data class QuotePoolBackup(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val emoji: String = "\u2728",
+)
+
+@Serializable
+data class QuoteBackup(
+    val text: String,
+    val author: String = "",
+    val category: String,
+)
+
+@Serializable
 data class BackupData(
-    val version: Int = 1,
+    val version: Int = CURRENT_BACKUP_VERSION,
     val reminders: List<ReminderBackup>,
+    val customPools: List<QuotePoolBackup> = emptyList(),
+    val customQuotes: List<QuoteBackup> = emptyList(),
+    val installedBuiltInPackIds: List<String> = emptyList(),
+) {
+    companion object {
+        const val CURRENT_BACKUP_VERSION = 2
+    }
+}
+
+data class FullBackupPayload(
+    val reminders: List<Reminder>,
+    val customPools: List<QuotePool> = emptyList(),
+    val customQuotes: List<Quote> = emptyList(),
+    val installedBuiltInPackIds: List<String> = emptyList(),
 )
 
 object JsonBackupManager {
@@ -42,12 +73,8 @@ object JsonBackupManager {
         ignoreUnknownKeys = true
     }
 
-    fun exportToJson(
-        context: Context,
-        reminders: List<Reminder>,
-        outputUri: Uri,
-    ) {
-        val backupReminders = reminders.map { reminder ->
+    fun encodeFullBackup(payload: FullBackupPayload): String {
+        val backupReminders = payload.reminders.map { reminder ->
             ReminderBackup(
                 message = reminder.message,
                 colorHex = reminder.color.hex,
@@ -62,26 +89,35 @@ object JsonBackupManager {
                 iconEmoji = reminder.iconEmoji,
             )
         }
-        val data = BackupData(reminders = backupReminders)
-        val jsonString = json.encodeToString(BackupData.serializer(), data)
-
-        context.contentResolver.openOutputStream(outputUri)?.use { outputStream ->
-            outputStream.write(jsonString.toByteArray())
+        val backupPools = payload.customPools.map { pool ->
+            QuotePoolBackup(
+                id = pool.id,
+                name = pool.name,
+                description = pool.description,
+                emoji = pool.emoji,
+            )
         }
+        val backupQuotes = payload.customQuotes.map { quote ->
+            QuoteBackup(
+                text = quote.text,
+                author = quote.author,
+                category = quote.category,
+            )
+        }
+        val data = BackupData(
+            version = BackupData.CURRENT_BACKUP_VERSION,
+            reminders = backupReminders,
+            customPools = backupPools,
+            customQuotes = backupQuotes,
+            installedBuiltInPackIds = payload.installedBuiltInPackIds.distinct().sorted(),
+        )
+        return json.encodeToString(BackupData.serializer(), data)
     }
 
-    fun importFromJson(
-        context: Context,
-        inputUri: Uri,
-    ): List<Reminder> {
-        val jsonString = context.contentResolver.openInputStream(inputUri)?.use { inputStream ->
-            inputStream.bufferedReader().readText()
-        } ?: return emptyList()
-
+    fun decodeFullBackup(jsonString: String): FullBackupPayload {
         val data = json.decodeFromString(BackupData.serializer(), jsonString)
         val now = System.currentTimeMillis()
-
-        return data.reminders.map { backup ->
+        val reminders = data.reminders.map { backup ->
             Reminder(
                 message = backup.message,
                 color = ReminderColor.fromHex(backup.colorHex),
@@ -98,5 +134,73 @@ object JsonBackupManager {
                 updatedAt = now,
             )
         }
+        val pools = data.customPools.map { pool ->
+            QuotePool(
+                id = pool.id,
+                name = pool.name,
+                description = pool.description,
+                emoji = pool.emoji.ifBlank { "\u2728" },
+                isBuiltIn = false,
+                createdAt = now,
+                updatedAt = now,
+            )
+        }
+        val quotes = data.customQuotes.map { quote ->
+            Quote(
+                text = quote.text,
+                author = quote.author,
+                category = quote.category,
+            )
+        }
+        return FullBackupPayload(
+            reminders = reminders,
+            customPools = pools,
+            customQuotes = quotes,
+            installedBuiltInPackIds = data.installedBuiltInPackIds.distinct(),
+        )
     }
+
+    fun exportToJson(
+        context: Context,
+        reminders: List<Reminder>,
+        outputUri: Uri,
+    ) {
+        exportFullBackupToJson(
+            context = context,
+            payload = FullBackupPayload(reminders = reminders),
+            outputUri = outputUri,
+        )
+    }
+
+    fun exportFullBackupToJson(
+        context: Context,
+        payload: FullBackupPayload,
+        outputUri: Uri,
+    ) {
+        writeText(context, outputUri, encodeFullBackup(payload))
+    }
+
+    fun importFromJson(
+        context: Context,
+        inputUri: Uri,
+    ): List<Reminder> = importFullBackupFromJson(context, inputUri).reminders
+
+    fun importFullBackupFromJson(
+        context: Context,
+        inputUri: Uri,
+    ): FullBackupPayload {
+        val jsonString = readText(context, inputUri) ?: return FullBackupPayload(emptyList())
+        return decodeFullBackup(jsonString)
+    }
+
+    fun writeText(context: Context, outputUri: Uri, content: String) {
+        context.contentResolver.openOutputStream(outputUri)?.use { outputStream ->
+            outputStream.write(content.toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    fun readText(context: Context, inputUri: Uri): String? =
+        context.contentResolver.openInputStream(inputUri)?.use { inputStream ->
+            inputStream.bufferedReader(Charsets.UTF_8).readText()
+        }
 }

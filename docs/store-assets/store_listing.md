@@ -19,10 +19,10 @@ Simple Random Reminders
 ### Short description (79 / 80 chars)
 See `short_desc.txt`.
 
-### Full description (~2,175 / 4,000 chars)
+### Full description (2,920 / 4,000 chars)
 See `full_desc.txt`.
 
-### Release notes for `1.0.0 (1)` (372 / 500 chars)
+### Release notes for `1.1.0 (3)` (494 / 500 chars)
 See `release_notes.txt`.
 
 ---

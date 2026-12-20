@@ -51,6 +51,10 @@ class FakePreferencesDataSource(
         state.value = state.value.copy(quotesPackVersion = version, quotesSeeded = true)
     }
 
+    override suspend fun setQuotesOptInMigrated(version: Int) {
+        state.value = state.value.copy(quotesOptInMigrated = true, quotesPackVersion = version)
+    }
+
     override suspend fun setStartersSeeded() {
         state.value = state.value.copy(startersSeeded = true)
     }

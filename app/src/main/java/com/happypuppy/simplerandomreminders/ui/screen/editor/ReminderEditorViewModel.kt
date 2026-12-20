@@ -3,12 +3,16 @@ package com.happypuppy.simplerandomreminders.ui.screen.editor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
+import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolId
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolWithCount
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import com.happypuppy.simplerandomreminders.domain.model.ReminderPresets
+import com.happypuppy.simplerandomreminders.domain.quotes.QuoteLibraryManager
 import com.happypuppy.simplerandomreminders.domain.quotes.QuoteMessageResolver
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import com.happypuppy.simplerandomreminders.notification.NotificationPreviewer
@@ -41,6 +45,7 @@ data class EditorUiState(
     val notificationSoundUri: String? = null,
     val actionItems: List<ActionItem> = emptyList(),
     val quoteCategory: String? = null,
+    val installedPools: List<QuotePoolWithCount> = emptyList(),
     val iconEmoji: String? = null,
     val isEditing: Boolean = false,
     val isSaving: Boolean = false,
@@ -49,6 +54,16 @@ data class EditorUiState(
 ) {
     val isRotatingQuote: Boolean
         get() = !quoteCategory.isNullOrBlank()
+
+    val isSelectedPoolMissing: Boolean
+        get() {
+            val category = quoteCategory ?: return false
+            if (category == QuotePoolCategory.ALL) return false
+            return installedPools.none { it.pool.id == category }
+        }
+
+    val canInstallSelectedPool: Boolean
+        get() = isSelectedPoolMissing && quoteCategory?.let { QuotePoolId.isBuiltInCategory(it) } == true
 }
 
 /** One-shot events the editor screen reacts to (navigation or save failure), delivered via [ReminderEditorViewModel.events]. */
@@ -67,6 +82,8 @@ class ReminderEditorViewModel @Inject constructor(
     private val preferencesDataStore: PreferencesDataSource,
     private val notificationManager: NotificationPreviewer,
     private val quoteMessageResolver: QuoteMessageResolver,
+    private val quoteRepository: QuoteRepository,
+    private val quoteLibraryManager: QuoteLibraryManager,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditorUiState())
@@ -76,6 +93,21 @@ class ReminderEditorViewModel @Inject constructor(
     val events = _events.receiveAsFlow()
 
     private var existingReminder: Reminder? = null
+
+    init {
+        viewModelScope.launch {
+            quoteLibraryManager.ensureInitialized()
+            quoteRepository.getPoolsWithCounts().collect { pools ->
+                _uiState.update { it.copy(installedPools = pools) }
+            }
+        }
+    }
+
+    fun installQuotePack(packId: String) {
+        viewModelScope.launch {
+            quoteLibraryManager.installBuiltInPack(packId)
+        }
+    }
 
     fun loadReminder(
         reminderId: Long,
@@ -90,38 +122,44 @@ class ReminderEditorViewModel @Inject constructor(
                 val reminder = reminderRepository.getReminderById(reminderId)
                 if (reminder != null) {
                     existingReminder = reminder
-                    _uiState.value = EditorUiState(
-                        message = reminder.message,
-                        color = reminder.color,
-                        frequencyPerDay = reminder.frequencyPerDay,
-                        timeWindowStartMinutes = reminder.timeWindowStartMinutes,
-                        timeWindowEndMinutes = reminder.timeWindowEndMinutes,
-                        activeDays = reminder.activeDays,
-                        notificationSoundUri = reminder.notificationSoundUri,
-                        actionItems = reminder.actionItems,
-                        quoteCategory = reminder.quoteCategory,
-                        iconEmoji = reminder.iconEmoji,
-                        isEditing = true,
-                        isLoaded = true,
-                    )
+                    _uiState.update { current ->
+                        EditorUiState(
+                            message = reminder.message,
+                            color = reminder.color,
+                            frequencyPerDay = reminder.frequencyPerDay,
+                            timeWindowStartMinutes = reminder.timeWindowStartMinutes,
+                            timeWindowEndMinutes = reminder.timeWindowEndMinutes,
+                            activeDays = reminder.activeDays,
+                            notificationSoundUri = reminder.notificationSoundUri,
+                            actionItems = reminder.actionItems,
+                            quoteCategory = reminder.quoteCategory,
+                            installedPools = current.installedPools,
+                            iconEmoji = reminder.iconEmoji,
+                            isEditing = true,
+                            isLoaded = true,
+                        )
+                    }
                     return@launch
                 }
             }
             if (presetId.isNotBlank()) {
                 val preset = ReminderPresets.findById(presetId)
                 if (preset != null) {
-                    _uiState.value = EditorUiState(
-                        message = preset.message,
-                        color = preset.color,
-                        frequencyPerDay = preset.frequencyPerDay,
-                        timeWindowStartMinutes = preset.timeWindowStartMinutes,
-                        timeWindowEndMinutes = preset.timeWindowEndMinutes,
-                        activeDays = preset.activeDays,
-                        actionItems = preset.actionItemQuestion?.let { listOf(ActionItem(question = it)) }.orEmpty(),
-                        quoteCategory = preset.quoteCategory,
-                        iconEmoji = preset.iconEmoji,
-                        isLoaded = true,
-                    )
+                    _uiState.update { current ->
+                        EditorUiState(
+                            message = preset.message,
+                            color = preset.color,
+                            frequencyPerDay = preset.frequencyPerDay,
+                            timeWindowStartMinutes = preset.timeWindowStartMinutes,
+                            timeWindowEndMinutes = preset.timeWindowEndMinutes,
+                            activeDays = preset.activeDays,
+                            actionItems = preset.actionItemQuestion?.let { listOf(ActionItem(question = it)) }.orEmpty(),
+                            quoteCategory = preset.quoteCategory,
+                            installedPools = current.installedPools,
+                            iconEmoji = preset.iconEmoji,
+                            isLoaded = true,
+                        )
+                    }
                     return@launch
                 }
             }
@@ -133,19 +171,22 @@ class ReminderEditorViewModel @Inject constructor(
                 else -> ""
             }
             val resolvedEmoji = initialEmoji.trim().takeIf { it.isNotEmpty() && isSingleGrapheme(it) }
-            _uiState.value = EditorUiState(
-                message = resolvedMessage,
-                frequencyPerDay = prefs.defaultFrequency,
-                timeWindowStartMinutes = prefs.defaultStartMinutes,
-                timeWindowEndMinutes = prefs.defaultEndMinutes,
-                activeDays = prefs.defaultActiveDays.split(",")
-                    .filter { it.isNotBlank() }
-                    .map { DayOfWeek.of(it.trim().toInt()) }
-                    .toSet(),
-                quoteCategory = resolvedQuoteCategory,
-                iconEmoji = resolvedEmoji,
-                isLoaded = true,
-            )
+            _uiState.update { current ->
+                EditorUiState(
+                    message = resolvedMessage,
+                    frequencyPerDay = prefs.defaultFrequency,
+                    timeWindowStartMinutes = prefs.defaultStartMinutes,
+                    timeWindowEndMinutes = prefs.defaultEndMinutes,
+                    activeDays = prefs.defaultActiveDays.split(",")
+                        .filter { it.isNotBlank() }
+                        .map { DayOfWeek.of(it.trim().toInt()) }
+                        .toSet(),
+                    quoteCategory = resolvedQuoteCategory,
+                    installedPools = current.installedPools,
+                    iconEmoji = resolvedEmoji,
+                    isLoaded = true,
+                )
+            }
         }
     }
 
@@ -340,6 +381,19 @@ class ReminderEditorViewModel @Inject constructor(
         }
     }
 
+    private fun defaultTitleForQuoteCategory(category: String): String =
+        _uiState.value.installedPools.firstOrNull { it.pool.id == category }?.pool?.name
+            ?: when (category) {
+                QuotePoolCategory.MOTIVATION -> "Motivation Quotes"
+                QuotePoolCategory.POSITIVITY -> "Positive Messages"
+                QuotePoolCategory.MINDFULNESS -> "Mindfulness Quotes"
+                QuotePoolCategory.HEALTH -> "Health Quotes"
+                QuotePoolCategory.GRATITUDE -> "Gratitude Quotes"
+                QuotePoolCategory.STOIC -> "Stoic Wisdom"
+                QuotePoolCategory.HABITS -> "Habits & Focus"
+                else -> "Quote of the Day"
+            }
+
     private companion object {
         val DEFAULT_QUOTE_TITLES = setOf(
             "Quote of the Day",
@@ -359,16 +413,5 @@ class ReminderEditorViewModel @Inject constructor(
             "Stoic Wisdom",
             "Habits & Focus",
         )
-
-        fun defaultTitleForQuoteCategory(category: String): String = when (category) {
-            QuotePoolCategory.MOTIVATION -> "Motivation Quotes"
-            QuotePoolCategory.POSITIVITY -> "Positive Messages"
-            QuotePoolCategory.MINDFULNESS -> "Mindfulness Quotes"
-            QuotePoolCategory.HEALTH -> "Health Quotes"
-            QuotePoolCategory.GRATITUDE -> "Gratitude Quotes"
-            QuotePoolCategory.STOIC -> "Stoic Wisdom"
-            QuotePoolCategory.HABITS -> "Habits & Focus"
-            else -> "Quote of the Day"
-        }
     }
 }

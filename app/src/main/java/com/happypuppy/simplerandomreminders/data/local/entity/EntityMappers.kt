@@ -2,6 +2,7 @@ package com.happypuppy.simplerandomreminders.data.local.entity
 
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
 import com.happypuppy.simplerandomreminders.domain.model.Quote
+import com.happypuppy.simplerandomreminders.domain.model.QuotePool
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import java.time.DayOfWeek
@@ -66,4 +67,31 @@ fun QuoteEntity.toDomain() = Quote(
     text = text,
     author = author,
     category = category,
+)
+
+fun Quote.toEntity() = QuoteEntity(
+    id = id,
+    text = text,
+    author = author,
+    category = category,
+)
+
+fun QuotePoolEntity.toDomain() = QuotePool(
+    id = id,
+    name = name,
+    description = description,
+    emoji = emoji,
+    isBuiltIn = isBuiltIn,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
+
+fun QuotePool.toEntity() = QuotePoolEntity(
+    id = id,
+    name = name,
+    description = description,
+    emoji = emoji,
+    isBuiltIn = isBuiltIn,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
 )

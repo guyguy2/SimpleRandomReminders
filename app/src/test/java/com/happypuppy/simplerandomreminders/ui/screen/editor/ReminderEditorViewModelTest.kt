@@ -7,6 +7,7 @@ import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
+import com.happypuppy.simplerandomreminders.domain.quotes.QuoteLibraryManager
 import com.happypuppy.simplerandomreminders.domain.quotes.QuoteMessageResolver
 import com.happypuppy.simplerandomreminders.fake.FakeBundledQuotesLoader
 import com.happypuppy.simplerandomreminders.fake.FakeNotificationPreviewer
@@ -44,13 +45,18 @@ class ReminderEditorViewModelTest {
 
     private fun viewModel(
         prefs: FakePreferencesDataSource = FakePreferencesDataSource(),
-    ) = ReminderEditorViewModel(
-        reminderRepository = repo,
-        reminderScheduler = scheduler,
-        preferencesDataStore = prefs,
-        notificationManager = previewer,
-        quoteMessageResolver = QuoteMessageResolver(quoteRepo, prefs, quotesLoader),
-    )
+    ): ReminderEditorViewModel {
+        val libraryManager = QuoteLibraryManager(quoteRepo, repo, prefs, quotesLoader)
+        return ReminderEditorViewModel(
+            reminderRepository = repo,
+            reminderScheduler = scheduler,
+            preferencesDataStore = prefs,
+            notificationManager = previewer,
+            quoteMessageResolver = QuoteMessageResolver(quoteRepo, libraryManager),
+            quoteRepository = quoteRepo,
+            quoteLibraryManager = libraryManager,
+        )
+    }
 
     // --- load defaults / load existing ---
 
@@ -367,9 +373,10 @@ class ReminderEditorViewModelTest {
     }
 
     @Test
-    fun `previewNotification resolves a live rotating quote when quoteCategory is set`() = runTest {
+    fun `previewNotification resolves a live rotating quote when quoteCategory pack is installed`() = runTest {
         val vm = viewModel()
         vm.loadReminder(reminderId = -1L, presetId = "daily_inspiration")
+        quoteRepo.seed(listOf(Quote(id = 1, text = "Keep going.", author = "Sam", category = QuotePoolCategory.MOTIVATION)))
 
         vm.previewNotification()
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,9 +26,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -38,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +52,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewFontScale
@@ -83,6 +88,7 @@ fun ReminderEditorScreen(
     presetId: String = "",
     initialQuoteCategory: String = "",
     initialEmoji: String = "",
+    onManageQuotePools: () -> Unit = {},
     viewModel: ReminderEditorViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -148,6 +154,10 @@ fun ReminderEditorScreen(
         onSave = viewModel::save,
         onMessageChanged = viewModel::onMessageChanged,
         onQuoteCategoryChanged = viewModel::onQuoteCategoryChanged,
+        onInstallSelectedPool = {
+            uiState.quoteCategory?.let(viewModel::installQuotePack)
+        },
+        onManageQuotePools = onManageQuotePools,
         onColorChanged = viewModel::onColorChanged,
         onIconEmojiChanged = viewModel::onIconEmojiChanged,
         onFrequencyChanged = viewModel::onFrequencyChanged,
@@ -183,6 +193,8 @@ internal fun ReminderEditorContent(
     onSave: () -> Unit,
     onMessageChanged: (String) -> Unit,
     onQuoteCategoryChanged: (String?) -> Unit,
+    onInstallSelectedPool: () -> Unit,
+    onManageQuotePools: () -> Unit,
     onColorChanged: (ReminderColor) -> Unit,
     onIconEmojiChanged: (String) -> Unit,
     onFrequencyChanged: (Int) -> Unit,
@@ -278,39 +290,88 @@ internal fun ReminderEditorContent(
                             )
                         }
                         if (uiState.isRotatingQuote) {
-                            Text(
-                                text = stringResource(R.string.editor_quote_category_label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = AppSpacing.xs),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = AppSpacing.xs),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.editor_quote_category_label),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                TextButton(
+                                    onClick = onManageQuotePools,
+                                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                ) {
+                                    Text(stringResource(R.string.editor_quote_manage_pools))
+                                }
+                            }
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
                                 verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
                             ) {
-                                QuotePoolCategory.entries.forEach { category ->
-                                    val labelRes = when (category) {
-                                        QuotePoolCategory.MOTIVATION -> R.string.editor_quote_category_motivation
-                                        QuotePoolCategory.POSITIVITY -> R.string.editor_quote_category_positivity
-                                        QuotePoolCategory.MINDFULNESS -> R.string.editor_quote_category_mindfulness
-                                        QuotePoolCategory.HEALTH -> R.string.editor_quote_category_health
-                                        QuotePoolCategory.GRATITUDE -> R.string.editor_quote_category_gratitude
-                                        QuotePoolCategory.STOIC -> R.string.editor_quote_category_stoic
-                                        QuotePoolCategory.HABITS -> R.string.editor_quote_category_habits
-                                        else -> R.string.editor_quote_category_all
-                                    }
+                                FilterChip(
+                                    selected = uiState.quoteCategory == QuotePoolCategory.ALL,
+                                    onClick = { onQuoteCategoryChanged(QuotePoolCategory.ALL) },
+                                    label = { Text(stringResource(R.string.editor_quote_category_all)) },
+                                )
+                                uiState.installedPools.forEach { entry ->
                                     FilterChip(
-                                        selected = uiState.quoteCategory == category,
-                                        onClick = { onQuoteCategoryChanged(category) },
-                                        label = { Text(stringResource(labelRes)) },
+                                        selected = uiState.quoteCategory == entry.pool.id,
+                                        onClick = { onQuoteCategoryChanged(entry.pool.id) },
+                                        leadingIcon = {
+                                            Text(
+                                                text = entry.pool.emoji,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                modifier = Modifier.clearAndSetSemantics {},
+                                            )
+                                        },
+                                        label = { Text(entry.pool.name) },
                                     )
                                 }
                             }
-                            Text(
-                                text = stringResource(R.string.editor_rotating_quote_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            if (uiState.isSelectedPoolMissing) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = AppSpacing.xs),
+                                    verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.editor_quote_category_missing_warning),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                    if (uiState.canInstallSelectedPool) {
+                                        FilledTonalButton(
+                                            onClick = onInstallSelectedPool,
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Download,
+                                                contentDescription = null,
+                                            )
+                                            Spacer(modifier = Modifier.width(AppSpacing.xs))
+                                            Text(stringResource(R.string.editor_quote_install_pack))
+                                        }
+                                    }
+                                }
+                            } else if (uiState.installedPools.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.editor_quote_no_pools_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.editor_rotating_quote_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -477,6 +538,8 @@ private fun ReminderEditorPreview() {
             onSave = {},
             onMessageChanged = {},
             onQuoteCategoryChanged = {},
+            onInstallSelectedPool = {},
+            onManageQuotePools = {},
             onColorChanged = {},
             onIconEmojiChanged = {},
             onFrequencyChanged = {},

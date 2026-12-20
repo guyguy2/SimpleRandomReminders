@@ -5,8 +5,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.happypuppy.simplerandomreminders.data.preferences.PreferencesDataSource
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
+import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
+import com.happypuppy.simplerandomreminders.domain.quotes.QuoteLibraryManager
+import com.happypuppy.simplerandomreminders.util.FullBackupPayload
 import com.happypuppy.simplerandomreminders.util.ReminderBackupExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +41,8 @@ sealed interface SettingsEvent {
 class SettingsViewModel @Inject constructor(
     private val preferencesDataStore: PreferencesDataSource,
     private val reminderRepository: ReminderRepository,
+    private val quoteRepository: QuoteRepository,
+    private val quoteLibraryManager: QuoteLibraryManager,
     private val backupExporter: ReminderBackupExporter,
 ) : ViewModel() {
 
@@ -99,7 +104,21 @@ class SettingsViewModel @Inject constructor(
             runCatching {
                 withContext(Dispatchers.IO) {
                     val reminders = reminderRepository.getAllReminders().first()
-                    backupExporter.exportJson(reminders, uriString)
+                    val pools = quoteRepository.getAllPoolsOnce()
+                    val customPools = pools.filter { !it.isBuiltIn }
+                    val customPoolIds = customPools.map { it.id }.toSet()
+                    val customQuotes = quoteRepository.getAllQuotesOnce()
+                        .filter { it.category in customPoolIds }
+                    val installedBuiltInIds = pools.filter { it.isBuiltIn }.map { it.id }
+                    backupExporter.exportFullBackup(
+                        payload = FullBackupPayload(
+                            reminders = reminders,
+                            customPools = customPools,
+                            customQuotes = customQuotes,
+                            installedBuiltInPackIds = installedBuiltInIds,
+                        ),
+                        outputUri = uriString,
+                    )
                     reminders.size
                 }
             }.onSuccess { count ->
@@ -114,9 +133,41 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    val imported = backupExporter.importJson(uriString)
-                    imported.forEach { reminderRepository.insertReminder(it) }
-                    imported.size
+                    val payload = backupExporter.importFullBackup(uriString)
+                    val existingPools = quoteRepository.getAllPoolsOnce().associateBy { it.id }
+                    val existingBuiltInIds = existingPools.values
+                        .filter { it.isBuiltIn }
+                        .map { it.id }
+                        .toSet()
+
+                    payload.installedBuiltInPackIds
+                        .filter { it !in existingBuiltInIds }
+                        .forEach { packId ->
+                            quoteLibraryManager.installBuiltInPack(packId)
+                        }
+
+                    payload.customPools.forEach { pool ->
+                        val poolQuotes = payload.customQuotes
+                            .filter { it.category == pool.id }
+                            .map { it.copy(id = 0, category = pool.id) }
+                        if (pool.id !in existingPools) {
+                            quoteRepository.installOrReplacePool(pool.copy(isBuiltIn = false), poolQuotes)
+                        } else if (existingPools[pool.id]?.isBuiltIn == false) {
+                            // Merge non-duplicate quotes into an existing custom pool
+                            val existingKeys = quoteRepository.getQuotesByCategoryOnce(pool.id)
+                                .map { "${it.text.trim().lowercase()}|${it.author.trim().lowercase()}" }
+                                .toSet()
+                            val newQuotes = poolQuotes.filter {
+                                "${it.text.trim().lowercase()}|${it.author.trim().lowercase()}" !in existingKeys
+                            }
+                            if (newQuotes.isNotEmpty()) {
+                                quoteRepository.seedQuotes(newQuotes)
+                            }
+                        }
+                    }
+
+                    payload.reminders.forEach { reminderRepository.insertReminder(it) }
+                    payload.reminders.size
                 }
             }.onSuccess { count ->
                 _events.send(SettingsEvent.ImportJsonSuccess(count))

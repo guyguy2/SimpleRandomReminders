@@ -5,6 +5,8 @@ import androidx.room.Room
 import com.happypuppy.simplerandomreminders.data.local.YappDatabase
 import com.happypuppy.simplerandomreminders.data.local.dao.ActionItemDao
 import com.happypuppy.simplerandomreminders.data.local.dao.QuoteDao
+import com.happypuppy.simplerandomreminders.data.local.dao.QuotePoolDao
+import com.happypuppy.simplerandomreminders.data.local.dao.QuoteShuffleDao
 import com.happypuppy.simplerandomreminders.data.local.dao.ReminderDao
 import dagger.Module
 import dagger.Provides
@@ -28,6 +30,7 @@ object AppModule {
             .addMigrations(
                 YappDatabase.MIGRATION_1_2,
                 YappDatabase.MIGRATION_2_3,
+                YappDatabase.MIGRATION_3_4,
             )
             .build()
 
@@ -42,4 +45,12 @@ object AppModule {
     @Provides
     @Singleton
     fun provideQuoteDao(db: YappDatabase): QuoteDao = db.quoteDao()
+
+    @Provides
+    @Singleton
+    fun provideQuotePoolDao(db: YappDatabase): QuotePoolDao = db.quotePoolDao()
+
+    @Provides
+    @Singleton
+    fun provideQuoteShuffleDao(db: YappDatabase): QuoteShuffleDao = db.quoteShuffleDao()
 }

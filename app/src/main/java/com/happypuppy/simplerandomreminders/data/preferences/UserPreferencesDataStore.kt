@@ -24,6 +24,7 @@ data class UserPreferences(
     val darkMode: DarkModePreference = DarkModePreference.SYSTEM,
     val quotesSeeded: Boolean = false,
     val quotesPackVersion: Int = 0,
+    val quotesOptInMigrated: Boolean = false,
     val startersSeeded: Boolean = false,
 )
 
@@ -40,6 +41,7 @@ class UserPreferencesDataStore @Inject constructor(
         val DARK_MODE = stringPreferencesKey("dark_mode")
         val QUOTES_SEEDED = booleanPreferencesKey("quotes_seeded")
         val QUOTES_PACK_VERSION = intPreferencesKey("quotes_pack_version")
+        val QUOTES_OPT_IN_MIGRATED = booleanPreferencesKey("quotes_opt_in_migrated")
         val STARTERS_SEEDED = booleanPreferencesKey("starters_seeded")
     }
 
@@ -55,6 +57,7 @@ class UserPreferencesDataStore @Inject constructor(
             } ?: DarkModePreference.SYSTEM,
             quotesSeeded = prefs[Keys.QUOTES_SEEDED] ?: false,
             quotesPackVersion = prefs[Keys.QUOTES_PACK_VERSION] ?: 0,
+            quotesOptInMigrated = prefs[Keys.QUOTES_OPT_IN_MIGRATED] ?: false,
             startersSeeded = prefs[Keys.STARTERS_SEEDED] ?: false,
         )
     }
@@ -91,6 +94,13 @@ class UserPreferencesDataStore @Inject constructor(
         context.dataStore.edit {
             it[Keys.QUOTES_PACK_VERSION] = version
             it[Keys.QUOTES_SEEDED] = true
+        }
+    }
+
+    override suspend fun setQuotesOptInMigrated(version: Int) {
+        context.dataStore.edit {
+            it[Keys.QUOTES_OPT_IN_MIGRATED] = true
+            it[Keys.QUOTES_PACK_VERSION] = version
         }
     }
 
