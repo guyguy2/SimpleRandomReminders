@@ -25,12 +25,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.happypuppy.simplerandomreminders.BuildConfig
 import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
@@ -74,12 +75,14 @@ import com.happypuppy.simplerandomreminders.ui.screen.editor.components.Frequenc
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
 import com.happypuppy.simplerandomreminders.ui.theme.SimpleRandomRemindersTheme
+import com.happypuppy.simplerandomreminders.util.AppVersionInfo
 import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToQuotes: () -> Unit = {},
+    onNavigateToAbout: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -163,9 +166,11 @@ fun SettingsScreen(
         if (uri != null) viewModel.importJson(uri)
     }
 
+    val appVersion = remember(context) { AppVersionInfo.getFullVersionInfo(context) }
+
     SettingsScreenContent(
         prefs = prefs,
-        appVersion = BuildConfig.VERSION_NAME,
+        appVersion = appVersion,
         snackbarHostState = snackbarHostState,
         onNavigateBack = onNavigateBack,
         onUpdateDefaultFrequency = viewModel::updateDefaultFrequency,
@@ -176,18 +181,7 @@ fun SettingsScreen(
         onExportJson = { jsonExportLauncher.launch("reminders_backup.json") },
         onImportJson = { jsonImportLauncher.launch(arrayOf("application/json")) },
         onNavigateToQuotes = onNavigateToQuotes,
-        onOpenPrivacyPolicy = {
-            val url = resources.getString(R.string.settings_privacy_policy_url)
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-            } catch (_: ActivityNotFoundException) {
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        resources.getString(R.string.settings_error_open_browser),
-                    )
-                }
-            }
-        },
+        onNavigateToAbout = onNavigateToAbout,
         onRateApp = {
             openPlayStore(
                 packageName = context.packageName,
@@ -226,7 +220,7 @@ internal fun SettingsScreenContent(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
     onNavigateToQuotes: () -> Unit = {},
-    onOpenPrivacyPolicy: () -> Unit,
+    onNavigateToAbout: () -> Unit = {},
     onRateApp: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -458,45 +452,24 @@ internal fun SettingsScreenContent(
                         shape = MaterialTheme.shapes.large,
                     ) {
                         Column {
-                            Column(
-                                modifier = Modifier.padding(AppSpacing.lg),
-                                verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.app_name),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_version_format, appVersion),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_privacy_summary),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                modifier = Modifier.padding(horizontal = AppSpacing.lg),
-                            )
                             SettingsActionRow(
-                                icon = Icons.Default.Policy,
-                                title = stringResource(R.string.settings_privacy_policy),
-                                subtitle = stringResource(R.string.settings_privacy_policy_subtitle),
-                                onClick = onOpenPrivacyPolicy,
-                            )
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant,
-                                modifier = Modifier.padding(horizontal = AppSpacing.lg),
-                            )
-                            SettingsActionRow(
-                                icon = Icons.Default.Star,
+                                icon = Icons.Outlined.StarOutline,
                                 title = stringResource(R.string.settings_rate_app),
                                 subtitle = stringResource(R.string.settings_rate_app_subtitle),
+                                showChevron = true,
                                 onClick = onRateApp,
+                            )
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                modifier = Modifier.padding(horizontal = AppSpacing.lg),
+                            )
+                            SettingsActionRow(
+                                icon = Icons.Outlined.Info,
+                                title = stringResource(R.string.settings_about_row_title),
+                                subtitle = stringResource(R.string.settings_version_format, appVersion),
+                                tabularSubtitle = true,
+                                showChevron = true,
+                                onClick = onNavigateToAbout,
                             )
                         }
                     }
@@ -535,12 +508,14 @@ private fun SettingsActionRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
+    showChevron: Boolean = false,
+    tabularSubtitle: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -558,8 +533,21 @@ private fun SettingsActionRow(
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (tabularSubtitle) {
+                    MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (showChevron) {
+            Spacer(modifier = Modifier.width(AppSpacing.sm))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -600,7 +588,7 @@ private fun SettingsScreenPreview() {
     SimpleRandomRemindersTheme(darkModePreference = DarkModePreference.SYSTEM, dynamicColor = false) {
         SettingsScreenContent(
             prefs = UserPreferences(defaultFrequency = 4, dynamicColor = false),
-            appVersion = "1.0",
+            appVersion = "1.1.1 (4)",
             snackbarHostState = remember { SnackbarHostState() },
             onNavigateBack = {},
             onUpdateDefaultFrequency = {},
@@ -610,7 +598,7 @@ private fun SettingsScreenPreview() {
             onExportPdf = {},
             onExportJson = {},
             onImportJson = {},
-            onOpenPrivacyPolicy = {},
+            onNavigateToAbout = {},
         )
     }
 }

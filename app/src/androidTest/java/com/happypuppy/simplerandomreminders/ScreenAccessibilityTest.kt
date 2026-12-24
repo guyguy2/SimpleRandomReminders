@@ -102,6 +102,17 @@ class ScreenAccessibilityTest {
     }
 
     @Test
+    fun aboutScreen_passesAccessibilityChecks() {
+        val settingsLabel = composeRule.activity.getString(R.string.cd_settings)
+        composeRule.onNodeWithContentDescription(settingsLabel).performClick()
+        val aboutRow = composeRule.activity.getString(R.string.settings_about_row_title)
+        composeRule.onNodeWithText(aboutRow).performClick()
+        val privacyPolicy = composeRule.activity.getString(R.string.settings_privacy_policy)
+        composeRule.onNodeWithText(privacyPolicy).assertExists()
+        checkAllWindows()
+    }
+
+    @Test
     fun presetsSheet_passesAccessibilityChecks() {
         val presetsLabel = composeRule.activity.getString(R.string.cd_presets)
         composeRule.onNodeWithContentDescription(presetsLabel).performClick()

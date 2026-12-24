@@ -9,6 +9,7 @@ import androidx.navigation.toRoute
 import com.happypuppy.simplerandomreminders.ui.screen.editor.ReminderEditorScreen
 import com.happypuppy.simplerandomreminders.ui.screen.home.HomeScreen
 import com.happypuppy.simplerandomreminders.ui.screen.quotes.QuotesScreen
+import com.happypuppy.simplerandomreminders.ui.screen.settings.AboutScreen
 import com.happypuppy.simplerandomreminders.ui.screen.settings.SettingsScreen
 
 @Composable
@@ -46,6 +47,12 @@ fun YappNavGraph(
             SettingsScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToQuotes = { navController.navigate(YappRoute.Quotes) },
+                onNavigateToAbout = { navController.navigate(YappRoute.About) },
+            )
+        }
+        composable<YappRoute.About> {
+            AboutScreen(
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable<YappRoute.Quotes> {

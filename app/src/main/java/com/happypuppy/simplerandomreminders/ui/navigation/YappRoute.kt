@@ -12,5 +12,6 @@ sealed interface YappRoute {
         val initialEmoji: String = "",
     ) : YappRoute
     @Serializable data object Settings : YappRoute
+    @Serializable data object About : YappRoute
     @Serializable data object Quotes : YappRoute
 }
