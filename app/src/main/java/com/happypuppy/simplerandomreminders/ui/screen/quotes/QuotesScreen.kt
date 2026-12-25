@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,11 +29,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.ContentCopy
@@ -93,6 +96,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -102,6 +106,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -114,6 +119,7 @@ import com.happypuppy.simplerandomreminders.domain.model.QuotePool
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolWithCount
 import com.happypuppy.simplerandomreminders.domain.quotes.QuoteExportFormat
+import com.happypuppy.simplerandomreminders.ui.components.LARGE_FONT_SCALE_THRESHOLD
 import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
@@ -518,30 +524,11 @@ internal fun QuotesScreenContent(
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
             ) {
                 item(key = "quotes-tabs") {
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = AppSpacing.xs),
-                    ) {
-                        val tabs = listOf(
-                            QuotesTab.LIBRARY to stringResource(R.string.quotes_tab_library),
-                            QuotesTab.BUILT_IN_PACKS to stringResource(R.string.quotes_tab_store),
-                        )
-                        tabs.forEachIndexed { index, (tab, label) ->
-                            SegmentedButton(
-                                selected = uiState.activeTab == tab,
-                                onClick = { onTabSelected(tab) },
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = tabs.size),
-                                label = {
-                                    Text(
-                                        text = label,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                },
-                            )
-                        }
-                    }
+                    QuotesTabSelector(
+                        activeTab = uiState.activeTab,
+                        onTabSelected = onTabSelected,
+                        modifier = Modifier.padding(bottom = AppSpacing.xs),
+                    )
                 }
 
                 if (uiState.activeTab == QuotesTab.BUILT_IN_PACKS) {
@@ -722,6 +709,99 @@ internal fun QuotesScreenContent(
 }
 
 @Composable
+fun QuotesTabSelector(
+    activeTab: QuotesTab,
+    onTabSelected: (QuotesTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tabs = listOf(
+        QuotesTab.LIBRARY to stringResource(R.string.quotes_tab_library),
+        QuotesTab.BUILT_IN_PACKS to stringResource(R.string.quotes_tab_store),
+    )
+    val fontScale = LocalDensity.current.fontScale
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        if (fontScale >= LARGE_FONT_SCALE_THRESHOLD || maxWidth < 320.dp) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
+                tabs.forEach { (tab, label) ->
+                    val selected = activeTab == tab
+                    Surface(
+                        selected = selected,
+                        onClick = { onTabSelected(tab) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        },
+                        contentColor = if (selected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            },
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppSpacing.lg, vertical = AppSpacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                tabs.forEachIndexed { index, (tab, label) ->
+                    SegmentedButton(
+                        selected = activeTab == tab,
+                        onClick = { onTabSelected(tab) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = tabs.size),
+                        label = {
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BuiltInStoreHeader(
     allInstalled: Boolean,
     isDark: Boolean,
@@ -770,6 +850,7 @@ private fun BuiltInStoreHeader(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BuiltInPackStoreCard(
     pack: QuotePack,
@@ -815,15 +896,15 @@ private fun BuiltInPackStoreCard(
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = pack.name,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (isInstalled) {
                             Surface(
@@ -1136,6 +1217,7 @@ private fun EmptySearchState(onClearSearch: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuotePackBanner(
     emoji: String,
@@ -1193,15 +1275,15 @@ private fun QuotePackBanner(
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (selectedPool != null) {
                             Surface(
@@ -1438,6 +1520,7 @@ private fun resolveFileNameAndExtension(context: Context, uri: Uri): Pair<String
 }
 
 @PreviewLightDark
+@PreviewFontScale
 @Composable
 private fun QuotesScreenPreview() {
     val sampleQuote = Quote(

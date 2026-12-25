@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -50,6 +51,7 @@ import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.PresetCategory
 import com.happypuppy.simplerandomreminders.domain.model.ReminderPreset
 import com.happypuppy.simplerandomreminders.domain.model.ReminderPresets
+import com.happypuppy.simplerandomreminders.ui.components.LARGE_FONT_SCALE_THRESHOLD
 import com.happypuppy.simplerandomreminders.ui.components.ReminderIconBadge
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
@@ -155,16 +157,19 @@ fun PresetsBottomSheet(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PresetRowCard(
+fun PresetRowCard(
     preset: ReminderPreset,
     onAdd: () -> Unit,
     onCustomize: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
     val locale = LocalLocale.current.platformLocale
+    val isLargeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE_THRESHOLD
+    val addCd = stringResource(R.string.cd_add_preset, preset.title)
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .clickable(onClick = onCustomize),
@@ -174,87 +179,145 @@ private fun PresetRowCard(
         border = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
         shape = MaterialTheme.shapes.medium,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(AppSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
+        if (isLargeFont) {
+            Column(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(52.dp)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(preset.color.color),
-            )
-
-            Spacer(modifier = Modifier.width(AppSpacing.sm))
-
-            ReminderIconBadge(
-                color = preset.color,
-                iconEmoji = preset.iconEmoji,
-                isRotatingQuote = preset.isRotatingQuote,
-            )
-
-            Spacer(modifier = Modifier.width(AppSpacing.md))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = preset.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(2.dp))
+                    .fillMaxWidth()
+                    .padding(AppSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height(44.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(preset.color.color),
+                    )
+                    Spacer(modifier = Modifier.width(AppSpacing.sm))
+                    ReminderIconBadge(
+                        color = preset.color,
+                        iconEmoji = preset.iconEmoji,
+                        isRotatingQuote = preset.isRotatingQuote,
+                    )
+                    Spacer(modifier = Modifier.width(AppSpacing.md))
+                    Text(
+                        text = preset.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Text(
                     text = preset.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(AppSpacing.xs))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+                PresetMetadataFlowRow(preset = preset, locale = locale)
+                FilledTonalButton(
+                    onClick = onAdd,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .semantics { contentDescription = addCd },
                 ) {
-                    Text(
-                        text = stringResource(R.string.reminder_frequency_short, preset.frequencyPerDay),
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.reminder_time_window_format,
-                            formatMinutes(preset.timeWindowStartMinutes, locale),
-                            formatMinutes(preset.timeWindowEndMinutes, locale),
-                        ),
-                        style = MaterialTheme.typography.labelMedium.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (preset.isRotatingQuote) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = MaterialTheme.shapes.small,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.reminder_badge_rotating_quote),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
+                    Text(stringResource(R.string.presets_add_action))
                 }
             }
-
-            Spacer(modifier = Modifier.width(AppSpacing.sm))
-
-            val addCd = stringResource(R.string.cd_add_preset, preset.title)
-            FilledTonalButton(
-                onClick = onAdd,
+        } else {
+            Row(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 48.dp)
-                    .semantics { contentDescription = addCd },
+                    .fillMaxWidth()
+                    .padding(AppSpacing.md),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.presets_add_action))
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(52.dp)
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .background(preset.color.color),
+                )
+
+                Spacer(modifier = Modifier.width(AppSpacing.sm))
+
+                ReminderIconBadge(
+                    color = preset.color,
+                    iconEmoji = preset.iconEmoji,
+                    isRotatingQuote = preset.isRotatingQuote,
+                )
+
+                Spacer(modifier = Modifier.width(AppSpacing.md))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = preset.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = preset.subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(AppSpacing.xs))
+                    PresetMetadataFlowRow(preset = preset, locale = locale)
+                }
+
+                Spacer(modifier = Modifier.width(AppSpacing.sm))
+
+                FilledTonalButton(
+                    onClick = onAdd,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .semantics { contentDescription = addCd },
+                ) {
+                    Text(stringResource(R.string.presets_add_action))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PresetMetadataFlowRow(
+    preset: ReminderPreset,
+    locale: java.util.Locale,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
+    ) {
+        Text(
+            text = stringResource(R.string.reminder_frequency_short, preset.frequencyPerDay),
+            style = MaterialTheme.typography.labelMedium.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = stringResource(
+                R.string.reminder_time_window_format,
+                formatMinutes(preset.timeWindowStartMinutes, locale),
+                formatMinutes(preset.timeWindowEndMinutes, locale),
+            ),
+            style = MaterialTheme.typography.labelMedium.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (preset.isRotatingQuote) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.small,
+            ) {
+                Text(
+                    text = stringResource(R.string.reminder_badge_rotating_quote),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
             }
         }
     }

@@ -323,7 +323,10 @@ internal fun AboutScreenContent(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(AppSpacing.sm),
+                ) {
                     Text(
                         text = stringResource(R.string.about_licenses_body),
                         style = MaterialTheme.typography.bodyMedium,
@@ -337,7 +340,10 @@ internal fun AboutScreenContent(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLicensesDialog = false }) {
+                TextButton(
+                    onClick = { showLicensesDialog = false },
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                ) {
                     Text(stringResource(R.string.about_licenses_close))
                 }
             },

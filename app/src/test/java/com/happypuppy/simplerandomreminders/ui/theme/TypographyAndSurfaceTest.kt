@@ -40,6 +40,7 @@ class TypographyAndSurfaceTest {
             assertEquals("$name should use InterFontFamily", InterFontFamily, style.fontFamily)
             assertNotEquals("$name must not fall back to FontFamily.Default", FontFamily.Default, style.fontFamily)
             assertEquals("$name must not hardcode color", Color.Unspecified, style.color)
+            assertTrue("$name must define explicit sp fontSize >= 12.sp", style.fontSize.isSp && style.fontSize.value >= 12f)
             assertTrue("$name must define explicit sp lineHeight", style.lineHeight.isSp)
         }
         displaySlots.forEach { (name, style) ->
