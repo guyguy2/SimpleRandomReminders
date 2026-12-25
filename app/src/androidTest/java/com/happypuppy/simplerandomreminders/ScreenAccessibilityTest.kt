@@ -5,9 +5,12 @@ import android.os.Build
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -70,12 +73,48 @@ class ScreenAccessibilityTest {
         checkAllWindows()
     }
 
+    private fun ensureQuotePackInstalled() {
+        val usePackLabel = composeRule.activity.getString(R.string.quotes_use_pack_as_reminder)
+        val browseBuiltInLabel = composeRule.activity.getString(R.string.quotes_browse_built_in)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(usePackLabel).fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText(browseBuiltInLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+        if (composeRule.onAllNodesWithText(usePackLabel).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithText(browseBuiltInLabel).performClick()
+            val installPackLabel = composeRule.activity.getString(R.string.quotes_install_pack)
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText(installPackLabel).fetchSemanticsNodes().isNotEmpty()
+            }
+            checkAllWindows()
+            composeRule.onAllNodesWithText(installPackLabel).onFirst().performClick()
+            val installedBadge = composeRule.activity.getString(R.string.quotes_badge_installed)
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText(installedBadge).fetchSemanticsNodes().isNotEmpty()
+            }
+            val installedToastPrefix =
+                composeRule.activity.getString(R.string.quotes_toast_pack_installed, "")
+            composeRule.waitUntil(timeoutMillis = 8_000) {
+                composeRule.onAllNodesWithText(installedToastPrefix, substring = true)
+                    .fetchSemanticsNodes()
+                    .isEmpty()
+            }
+            val libraryTabLabel = composeRule.activity.getString(R.string.quotes_tab_library)
+            composeRule.onNodeWithText(libraryTabLabel).performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.onAllNodesWithText(usePackLabel).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
+
     @Test
     fun quotesScreen_passesAccessibilityChecks() {
         val quotesLabel = composeRule.activity.getString(R.string.cd_quotes)
         composeRule.onNodeWithContentDescription(quotesLabel).performClick()
         val quotesTitle = composeRule.activity.getString(R.string.quotes_title)
         composeRule.onNodeWithText(quotesTitle).assertExists()
+        checkAllWindows()
+        ensureQuotePackInstalled()
         val usePackLabel = composeRule.activity.getString(R.string.quotes_use_pack_as_reminder)
         composeRule.onNodeWithText(usePackLabel).assertExists()
         checkAllWindows()
@@ -85,6 +124,7 @@ class ScreenAccessibilityTest {
     fun quotesScreen_usePackOpensRotatingEditor_passesAccessibilityChecks() {
         val quotesLabel = composeRule.activity.getString(R.string.cd_quotes)
         composeRule.onNodeWithContentDescription(quotesLabel).performClick()
+        ensureQuotePackInstalled()
         val usePackLabel = composeRule.activity.getString(R.string.quotes_use_pack_as_reminder)
         composeRule.onNodeWithText(usePackLabel).performClick()
         val editorTitle = composeRule.activity.getString(R.string.editor_title_new)
@@ -106,7 +146,7 @@ class ScreenAccessibilityTest {
         val settingsLabel = composeRule.activity.getString(R.string.cd_settings)
         composeRule.onNodeWithContentDescription(settingsLabel).performClick()
         val aboutRow = composeRule.activity.getString(R.string.settings_about_row_title)
-        composeRule.onNodeWithText(aboutRow).performClick()
+        composeRule.onNodeWithText(aboutRow).performScrollTo().performClick()
         val privacyPolicy = composeRule.activity.getString(R.string.settings_privacy_policy)
         composeRule.onNodeWithText(privacyPolicy).assertExists()
         checkAllWindows()
