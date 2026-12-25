@@ -506,6 +506,12 @@ private fun SearchEmptyState(
         )
         Spacer(modifier = Modifier.height(AppSpacing.lg))
         OutlinedButton(onClick = onClearSearch) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(AppSpacing.xs))
             Text(stringResource(R.string.action_clear_search))
         }
     }

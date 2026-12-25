@@ -30,7 +30,11 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -339,6 +343,13 @@ internal fun SettingsScreenContent(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Palette,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                Spacer(modifier = Modifier.width(AppSpacing.lg))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = stringResource(R.string.settings_dynamic_color_title),
@@ -376,9 +387,21 @@ internal fun SettingsScreenContent(
                                             DarkModePreference.LIGHT -> R.string.theme_light
                                             DarkModePreference.DARK -> R.string.theme_dark
                                         }
+                                        val icon = when (mode) {
+                                            DarkModePreference.SYSTEM -> Icons.Outlined.BrightnessAuto
+                                            DarkModePreference.LIGHT -> Icons.Outlined.LightMode
+                                            DarkModePreference.DARK -> Icons.Outlined.DarkMode
+                                        }
                                         FilterChip(
                                             selected = prefs.darkMode == mode,
                                             onClick = { onUpdateDarkMode(mode) },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = icon,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            },
                                             label = { Text(stringResource(labelRes)) },
                                         )
                                     }

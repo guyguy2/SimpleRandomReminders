@@ -15,7 +15,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
@@ -163,10 +165,12 @@ class LargeFontScaleTest {
             .onNodeWithText(firstPreset.subtitle, useUnmergedTree = true)
             .assertIsDisplayed()
             .getUnclippedBoundsInRoot()
-        val addBounds = composeRule
+        val addNode = composeRule
             .onNodeWithContentDescription(addPresetCd)
             .assertIsDisplayed()
-            .getUnclippedBoundsInRoot()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+        val addBounds = addNode.getUnclippedBoundsInRoot()
 
         assertTrue(
             "Expected preset Add button (${addBounds.top}) below subtitle (${subtitleBounds.bottom}) at 2.0x",
