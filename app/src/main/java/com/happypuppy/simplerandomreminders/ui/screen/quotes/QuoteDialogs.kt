@@ -36,17 +36,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePool
 import com.happypuppy.simplerandomreminders.domain.quotes.QuoteImportExport
+import com.happypuppy.simplerandomreminders.ui.screen.editor.components.EmojiSuggestion
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 
-private val QuickPoolEmojis = listOf(
-    "\u2728", "\uD83D\uDCAC", "\uD83C\uDF1F", "\uD83E\uDDE0",
-    "\u2764\uFE0F", "\uD83C\uDFAF", "\uD83C\uDF3F", "\uD83D\uDD25",
-    "\uD83D\uDCD6", "\uD83C\uDF05", "\uD83D\uDCAA", "\uD83C\uDFDB\uFE0F",
+private val QuickPoolEmojis: List<EmojiSuggestion> = listOf(
+    EmojiSuggestion("\u2728", R.string.emoji_label_inspiration),
+    EmojiSuggestion("\uD83D\uDCAC", R.string.emoji_label_speech_balloon),
+    EmojiSuggestion("\uD83C\uDF1F", R.string.emoji_label_glowing_star),
+    EmojiSuggestion("\uD83E\uDDE0", R.string.emoji_label_brain),
+    EmojiSuggestion("\u2764\uFE0F", R.string.emoji_label_self_care),
+    EmojiSuggestion("\uD83C\uDFAF", R.string.emoji_label_habits),
+    EmojiSuggestion("\uD83C\uDF3F", R.string.emoji_label_mindfulness),
+    EmojiSuggestion("\uD83D\uDD25", R.string.emoji_label_fire),
+    EmojiSuggestion("\uD83D\uDCD6", R.string.emoji_label_open_book),
+    EmojiSuggestion("\uD83C\uDF05", R.string.emoji_label_sunrise),
+    EmojiSuggestion("\uD83D\uDCAA", R.string.emoji_label_workout),
+    EmojiSuggestion("\uD83C\uDFDB\uFE0F", R.string.emoji_label_stoic),
 )
 
 @Composable
@@ -57,7 +70,9 @@ internal fun CreateEditPoolDialog(
 ) {
     var name by rememberSaveable(initialPool?.id) { mutableStateOf(initialPool?.name.orEmpty()) }
     var description by rememberSaveable(initialPool?.id) { mutableStateOf(initialPool?.description.orEmpty()) }
-    var emoji by rememberSaveable(initialPool?.id) { mutableStateOf(initialPool?.emoji ?: QuickPoolEmojis.first()) }
+    var emoji by rememberSaveable(initialPool?.id) {
+        mutableStateOf(initialPool?.emoji ?: QuickPoolEmojis.first().emoji)
+    }
     var showError by rememberSaveable { mutableStateOf(false) }
 
     AlertDialog(
@@ -115,10 +130,17 @@ internal fun CreateEditPoolDialog(
                     horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs),
                 ) {
                     QuickPoolEmojis.forEach { candidate ->
+                        val label = stringResource(candidate.labelRes)
                         FilterChip(
-                            selected = emoji == candidate,
-                            onClick = { emoji = candidate },
-                            label = { Text(candidate) },
+                            selected = emoji == candidate.emoji,
+                            onClick = { emoji = candidate.emoji },
+                            modifier = Modifier.semantics { contentDescription = label },
+                            label = {
+                                Text(
+                                    text = candidate.emoji,
+                                    modifier = Modifier.clearAndSetSemantics {},
+                                )
+                            },
                         )
                     }
                 }

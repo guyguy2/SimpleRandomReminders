@@ -26,6 +26,9 @@ class FakeQuoteRepository : QuoteRepository {
     /** Quotes passed to [replaceQuotes], in call order. */
     val replaceCalls = mutableListOf<List<Quote>>()
 
+    /** Optional error thrown by [saveShuffleState] to simulate concurrent DB failures. */
+    var saveShuffleStateError: Throwable? = null
+
     fun seed(quotes: List<Quote>) {
         val seeded = quotes.map { if (it.id == 0L) it.copy(id = nextId++) else it }
         nextId = maxOf(nextId, (seeded.maxOfOrNull { it.id } ?: 0L) + 1)
@@ -152,6 +155,7 @@ class FakeQuoteRepository : QuoteRepository {
         shuffleStates[reminderId]
 
     override suspend fun saveShuffleState(state: QuoteShuffleState) {
+        saveShuffleStateError?.let { throw it }
         shuffleStates[state.reminderId] = state
     }
 

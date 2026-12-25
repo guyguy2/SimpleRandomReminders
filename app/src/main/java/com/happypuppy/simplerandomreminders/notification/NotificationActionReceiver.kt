@@ -7,6 +7,7 @@ import android.content.Intent
 import android.util.Log
 import com.happypuppy.simplerandomreminders.data.local.dao.ActionItemDao
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,6 +60,10 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 if (completed == null) {
                     Log.w(TAG, "NotificationActionReceiver timed out handling action=${intent.action}")
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w(TAG, "NotificationActionReceiver failed handling action=${intent.action}", e)
             } finally {
                 pendingResult.finish()
                 job.cancel()

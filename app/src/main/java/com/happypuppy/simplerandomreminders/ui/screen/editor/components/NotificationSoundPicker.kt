@@ -18,6 +18,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun NotificationSoundPicker(
@@ -39,15 +43,25 @@ fun NotificationSoundPicker(
     val context = LocalContext.current
     val customFallback = stringResource(R.string.editor_sound_custom)
     val defaultSound = stringResource(R.string.editor_sound_default)
-    val soundName = if (soundUri != null) {
-        try {
-            val ringtone = RingtoneManager.getRingtone(context, soundUri.toUri())
-            ringtone?.getTitle(context) ?: customFallback
-        } catch (_: Exception) {
-            customFallback
+    val soundName by produceState(
+        if (soundUri != null) customFallback else defaultSound,
+        context,
+        soundUri,
+        customFallback,
+        defaultSound,
+    ) {
+        value = if (soundUri == null) {
+            defaultSound
+        } else {
+            withContext(Dispatchers.IO) {
+                try {
+                    RingtoneManager.getRingtone(context, soundUri.toUri())
+                        ?.getTitle(context) ?: customFallback
+                } catch (_: Exception) {
+                    customFallback
+                }
+            }
         }
-    } else {
-        defaultSound
     }
 
     Column(modifier = modifier) {

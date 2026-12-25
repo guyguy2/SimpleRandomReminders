@@ -2,6 +2,7 @@ package com.happypuppy.simplerandomreminders.ui.screen.editor
 
 import app.cash.turbine.test
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
+import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
@@ -45,10 +46,11 @@ class ReminderEditorViewModelTest {
 
     private fun viewModel(
         prefs: FakePreferencesDataSource = FakePreferencesDataSource(),
+        reminderRepository: ReminderRepository = repo,
     ): ReminderEditorViewModel {
-        val libraryManager = QuoteLibraryManager(quoteRepo, repo, prefs, quotesLoader)
+        val libraryManager = QuoteLibraryManager(quoteRepo, reminderRepository, prefs, quotesLoader)
         return ReminderEditorViewModel(
-            reminderRepository = repo,
+            reminderRepository = reminderRepository,
             reminderScheduler = scheduler,
             preferencesDataStore = prefs,
             notificationManager = previewer,
@@ -438,5 +440,61 @@ class ReminderEditorViewModelTest {
         assertEquals(QuotePoolCategory.STOIC, packVm.uiState.value.quoteCategory)
         assertEquals("\uD83C\uDFDB\uFE0F", packVm.uiState.value.iconEmoji)
         assertTrue(packVm.uiState.value.isRotatingQuote)
+    }
+
+    // --- delete ---
+
+    @Test
+    fun `delete cancels alarm, deletes reminder from repository, and emits Deleted`() = runTest {
+        val existing = Reminder(id = 31, message = "to delete", isActive = true)
+        repo.seed(listOf(existing))
+        val vm = viewModel()
+        vm.loadReminder(reminderId = 31L)
+
+        vm.events.test {
+            vm.delete()
+            assertEquals(EditorEvent.Deleted, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertFalse(vm.uiState.value.isSaving)
+        assertEquals(listOf(31L), scheduler.cancelled.map { it.id })
+        assertTrue(repo.currentReminders().isEmpty())
+    }
+
+    @Test
+    fun `delete does nothing when creating a new reminder`() = runTest {
+        val vm = viewModel()
+        vm.loadReminder(reminderId = -1L)
+
+        vm.events.test {
+            vm.delete()
+            expectNoEvents()
+        }
+
+        assertFalse(vm.uiState.value.isSaving)
+        assertTrue(scheduler.cancelled.isEmpty())
+    }
+
+    @Test
+    fun `delete emits DeleteFailed and resets isSaving when delete throws`() = runTest {
+        val existing = Reminder(id = 32, message = "cannot delete", isActive = true)
+        repo.seed(listOf(existing))
+        val failingRepo = object : ReminderRepository by repo {
+            override suspend fun deleteReminder(id: Long) {
+                throw IllegalStateException("Simulated delete failure")
+            }
+        }
+        val vm = viewModel(reminderRepository = failingRepo)
+        vm.loadReminder(reminderId = 32L)
+
+        vm.events.test {
+            vm.delete()
+            assertEquals(EditorEvent.DeleteFailed, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertFalse(vm.uiState.value.isSaving)
+        assertEquals(1, repo.currentReminders().size)
     }
 }

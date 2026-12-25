@@ -89,6 +89,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -124,6 +125,8 @@ import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
 import com.happypuppy.simplerandomreminders.ui.theme.SimpleRandomRemindersTheme
+import com.happypuppy.simplerandomreminders.util.launchSafely
+import kotlinx.coroutines.launch
 
 @Composable
 fun QuotesScreen(
@@ -137,18 +140,30 @@ fun QuotesScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var showCreatePoolDialog by rememberSaveable { mutableStateOf(false) }
-    var editingPool by remember { mutableStateOf<QuotePool?>(null) }
-    var deletingPool by remember { mutableStateOf<Pair<QuotePool, Int>?>(null) }
+    var editingPoolId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingPoolId by rememberSaveable { mutableStateOf<String?>(null) }
     var addQuotePoolId by rememberSaveable { mutableStateOf<String?>(null) }
-    var editingQuote by remember { mutableStateOf<Quote?>(null) }
+    var editingQuoteId by rememberSaveable { mutableStateOf<Long?>(null) }
     var bulkPastePoolId by rememberSaveable { mutableStateOf<String?>(null) }
     var showImportDialog by rememberSaveable { mutableStateOf(false) }
     var importDialogTargetPoolId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingImportTargetPoolId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingExportPool by remember { mutableStateOf<Pair<QuotePool, QuoteExportFormat>?>(null) }
+    var pendingExportPoolId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingExportFormatName by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val editingPool = editingPoolId?.let { id ->
+        uiState.installedPools.firstOrNull { it.pool.id == id }?.pool
+    }
+    val deletingPool = deletingPoolId?.let { id ->
+        uiState.installedPools.firstOrNull { it.pool.id == id }
+    }
+    val editingQuote = editingQuoteId?.let { id ->
+        uiState.quotes.firstOrNull { it.id == id }
+    }
 
     val importPoolLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -164,30 +179,54 @@ fun QuotesScreen(
     val exportJsonLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(QuoteExportFormat.JSON.mimeType),
     ) { uri ->
-        val target = pendingExportPool
-        pendingExportPool = null
-        if (uri != null && target != null) {
-            viewModel.exportPoolToUri(target.first, uri, QuoteExportFormat.JSON)
+        val poolId = pendingExportPoolId
+        val format = pendingExportFormatName
+            ?.let { name -> runCatching { QuoteExportFormat.valueOf(name) }.getOrNull() }
+            ?: QuoteExportFormat.JSON
+        pendingExportPoolId = null
+        pendingExportFormatName = null
+        if (uri != null) {
+            if (poolId != null) {
+                viewModel.exportPoolByIdToUri(poolId, uri, format)
+            } else {
+                viewModel.notifyExportFailed()
+            }
         }
     }
 
     val exportCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(QuoteExportFormat.CSV.mimeType),
     ) { uri ->
-        val target = pendingExportPool
-        pendingExportPool = null
-        if (uri != null && target != null) {
-            viewModel.exportPoolToUri(target.first, uri, QuoteExportFormat.CSV)
+        val poolId = pendingExportPoolId
+        val format = pendingExportFormatName
+            ?.let { name -> runCatching { QuoteExportFormat.valueOf(name) }.getOrNull() }
+            ?: QuoteExportFormat.CSV
+        pendingExportPoolId = null
+        pendingExportFormatName = null
+        if (uri != null) {
+            if (poolId != null) {
+                viewModel.exportPoolByIdToUri(poolId, uri, format)
+            } else {
+                viewModel.notifyExportFailed()
+            }
         }
     }
 
     val exportTextLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument(QuoteExportFormat.TEXT.mimeType),
     ) { uri ->
-        val target = pendingExportPool
-        pendingExportPool = null
-        if (uri != null && target != null) {
-            viewModel.exportPoolToUri(target.first, uri, QuoteExportFormat.TEXT)
+        val poolId = pendingExportPoolId
+        val format = pendingExportFormatName
+            ?.let { name -> runCatching { QuoteExportFormat.valueOf(name) }.getOrNull() }
+            ?: QuoteExportFormat.TEXT
+        pendingExportPoolId = null
+        pendingExportFormatName = null
+        if (uri != null) {
+            if (poolId != null) {
+                viewModel.exportPoolByIdToUri(poolId, uri, format)
+            } else {
+                viewModel.notifyExportFailed()
+            }
         }
     }
 
@@ -274,22 +313,47 @@ fun QuotesScreen(
             importDialogTargetPoolId = targetPoolId
             showImportDialog = true
         },
-        onDownloadSampleCsvClick = { sampleCsvLauncher.launch("quote_pool_sample.csv") },
+        onDownloadSampleCsvClick = {
+            launchSafely(
+                launch = { sampleCsvLauncher.launch("quote_pool_sample.csv") },
+                onUnavailable = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.error_file_picker_unavailable),
+                        )
+                    }
+                },
+            )
+        },
         onCopyPoolToClipboardClick = viewModel::requestCopyPoolToClipboard,
-        onEditPoolClick = { editingPool = it },
-        onDeletePoolClick = { pool, count -> deletingPool = pool to count },
+        onEditPoolClick = { editingPoolId = it.id },
+        onDeletePoolClick = { pool, _ -> deletingPoolId = pool.id },
         onAddQuoteClick = { poolId -> addQuotePoolId = poolId },
         onBulkPasteClick = { poolId -> bulkPastePoolId = poolId },
-        onEditQuoteClick = { editingQuote = it },
+        onEditQuoteClick = { editingQuoteId = it.id },
         onDeleteQuoteClick = { viewModel.deleteQuote(it.id) },
         onExportPoolClick = { pool, format ->
-            pendingExportPool = pool to format
+            pendingExportPoolId = pool.id
+            pendingExportFormatName = format.name
             val fileName = "${sanitizeFileName(pool.name)}.${format.extension}"
-            when (format) {
-                QuoteExportFormat.JSON -> exportJsonLauncher.launch(fileName)
-                QuoteExportFormat.CSV -> exportCsvLauncher.launch(fileName)
-                QuoteExportFormat.TEXT -> exportTextLauncher.launch(fileName)
-            }
+            launchSafely(
+                launch = {
+                    when (format) {
+                        QuoteExportFormat.JSON -> exportJsonLauncher.launch(fileName)
+                        QuoteExportFormat.CSV -> exportCsvLauncher.launch(fileName)
+                        QuoteExportFormat.TEXT -> exportTextLauncher.launch(fileName)
+                    }
+                },
+                onUnavailable = {
+                    pendingExportPoolId = null
+                    pendingExportFormatName = null
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.error_file_picker_unavailable),
+                        )
+                    }
+                },
+            )
         },
         onInstallPackClick = viewModel::installPack,
         onInstallAllPacksClick = viewModel::installAllPacks,
@@ -312,22 +376,22 @@ fun QuotesScreen(
     editingPool?.let { pool ->
         CreateEditPoolDialog(
             initialPool = pool,
-            onDismiss = { editingPool = null },
+            onDismiss = { editingPoolId = null },
             onConfirm = { name, emoji, description ->
-                editingPool = null
+                editingPoolId = null
                 viewModel.updateCustomPool(pool.id, name, emoji, description)
             },
         )
     }
 
-    deletingPool?.let { (pool, count) ->
+    deletingPool?.let { entry ->
         DeletePoolConfirmDialog(
-            pool = pool,
-            quoteCount = count,
-            onDismiss = { deletingPool = null },
+            pool = entry.pool,
+            quoteCount = entry.quoteCount,
+            onDismiss = { deletingPoolId = null },
             onConfirm = {
-                deletingPool = null
-                viewModel.deletePool(pool)
+                deletingPoolId = null
+                viewModel.deletePool(entry.pool)
             },
         )
     }
@@ -346,9 +410,9 @@ fun QuotesScreen(
     editingQuote?.let { quote ->
         AddEditQuoteDialog(
             initialQuote = quote,
-            onDismiss = { editingQuote = null },
+            onDismiss = { editingQuoteId = null },
             onConfirm = { text, author ->
-                editingQuote = null
+                editingQuoteId = null
                 viewModel.updateQuote(quote.copy(text = text, author = author))
             },
         )
@@ -359,7 +423,18 @@ fun QuotesScreen(
             ?.let { id -> uiState.installedPools.firstOrNull { it.pool.id == id }?.pool?.name }
         ImportPoolDialog(
             targetPoolName = targetPoolName,
-            onDownloadSampleCsv = { sampleCsvLauncher.launch("quote_pool_sample.csv") },
+            onDownloadSampleCsv = {
+                launchSafely(
+                    launch = { sampleCsvLauncher.launch("quote_pool_sample.csv") },
+                    onUnavailable = {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                resources.getString(R.string.error_file_picker_unavailable),
+                            )
+                        }
+                    },
+                )
+            },
             onDismiss = {
                 showImportDialog = false
                 importDialogTargetPoolId = null
@@ -368,15 +443,27 @@ fun QuotesScreen(
                 pendingImportTargetPoolId = importDialogTargetPoolId
                 showImportDialog = false
                 importDialogTargetPoolId = null
-                importPoolLauncher.launch(
-                    arrayOf(
-                        "application/json",
-                        "text/csv",
-                        "text/comma-separated-values",
-                        "application/csv",
-                        "text/plain",
-                        "*/*",
-                    ),
+                launchSafely(
+                    launch = {
+                        importPoolLauncher.launch(
+                            arrayOf(
+                                "application/json",
+                                "text/csv",
+                                "text/comma-separated-values",
+                                "application/csv",
+                                "text/plain",
+                                "*/*",
+                            ),
+                        )
+                    },
+                    onUnavailable = {
+                        pendingImportTargetPoolId = null
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                resources.getString(R.string.error_file_picker_unavailable),
+                            )
+                        }
+                    },
                 )
             },
         )

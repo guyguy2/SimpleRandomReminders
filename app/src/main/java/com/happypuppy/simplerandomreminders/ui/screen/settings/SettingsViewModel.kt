@@ -9,7 +9,9 @@ import com.happypuppy.simplerandomreminders.data.repository.QuoteRepository
 import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 import com.happypuppy.simplerandomreminders.domain.quotes.QuoteLibraryManager
+import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import com.happypuppy.simplerandomreminders.util.FullBackupPayload
+import com.happypuppy.simplerandomreminders.util.JsonBackupManager
 import com.happypuppy.simplerandomreminders.util.ReminderBackupExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +46,7 @@ class SettingsViewModel @Inject constructor(
     private val quoteRepository: QuoteRepository,
     private val quoteLibraryManager: QuoteLibraryManager,
     private val backupExporter: ReminderBackupExporter,
+    private val reminderScheduler: ReminderScheduler,
 ) : ViewModel() {
 
     val preferences: StateFlow<UserPreferences> = preferencesDataStore.preferences
@@ -134,6 +137,7 @@ class SettingsViewModel @Inject constructor(
             runCatching {
                 withContext(Dispatchers.IO) {
                     val payload = backupExporter.importFullBackup(uriString)
+                    quoteLibraryManager.ensureInitialized()
                     val existingPools = quoteRepository.getAllPoolsOnce().associateBy { it.id }
                     val existingBuiltInIds = existingPools.values
                         .filter { it.isBuiltIn }
@@ -150,6 +154,7 @@ class SettingsViewModel @Inject constructor(
                         }
 
                     payload.customPools.forEach { pool ->
+                        if (!JsonBackupManager.isValidCustomPoolId(pool.id)) return@forEach
                         val poolQuotes = payload.customQuotes
                             .filter { it.category == pool.id }
                             .map { it.copy(id = 0, category = pool.id) }
@@ -171,7 +176,12 @@ class SettingsViewModel @Inject constructor(
                         }
                     }
 
-                    payload.reminders.forEach { reminderRepository.insertReminder(it) }
+                    payload.reminders.forEach { reminder ->
+                        val id = reminderRepository.insertReminder(reminder)
+                        if (reminder.isActive) {
+                            reminderScheduler.scheduleReminder(reminder.copy(id = id))
+                        }
+                    }
                     payload.reminders.size to importedPoolCount
                 }
             }.onSuccess { (count, poolCount) ->

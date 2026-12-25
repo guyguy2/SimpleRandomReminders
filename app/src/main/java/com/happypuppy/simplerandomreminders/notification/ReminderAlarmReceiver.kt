@@ -8,6 +8,7 @@ import com.happypuppy.simplerandomreminders.data.repository.ReminderRepository
 import com.happypuppy.simplerandomreminders.domain.quotes.QuoteMessageResolver
 import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderScheduler
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,6 +46,9 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                         }
                         ACTION_DAILY_RESCHEDULE -> {
                             reminderScheduler.rescheduleAllReminders()
+                            notificationManager.pruneUnusedSoundChannels(
+                                reminderRepository.getActiveReminders().map { it.notificationSoundUri },
+                            )
                         }
                     }
                     true
@@ -52,6 +56,10 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 if (completed == null) {
                     Log.w(TAG, "Alarm receiver timed out handling action=${intent.action}")
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                Log.w(TAG, "ReminderAlarmReceiver failed handling action=${intent.action}", e)
             } finally {
                 pendingResult.finish()
                 job.cancel()

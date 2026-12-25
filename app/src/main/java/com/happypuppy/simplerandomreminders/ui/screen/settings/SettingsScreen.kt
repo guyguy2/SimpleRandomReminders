@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -80,6 +81,7 @@ import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
 import com.happypuppy.simplerandomreminders.ui.theme.SimpleRandomRemindersTheme
 import com.happypuppy.simplerandomreminders.util.AppVersionInfo
+import com.happypuppy.simplerandomreminders.util.launchSafely
 import kotlinx.coroutines.launch
 
 @Composable
@@ -181,9 +183,42 @@ fun SettingsScreen(
         onUpdateDefaultActiveDays = viewModel::updateDefaultActiveDays,
         onUpdateDynamicColor = viewModel::updateDynamicColor,
         onUpdateDarkMode = viewModel::updateDarkMode,
-        onExportPdf = { pdfLauncher.launch("reminders.pdf") },
-        onExportJson = { jsonExportLauncher.launch("reminders_backup.json") },
-        onImportJson = { jsonImportLauncher.launch(arrayOf("application/json")) },
+        onExportPdf = {
+            launchSafely(
+                launch = { pdfLauncher.launch("reminders.pdf") },
+                onUnavailable = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.error_file_picker_unavailable),
+                        )
+                    }
+                },
+            )
+        },
+        onExportJson = {
+            launchSafely(
+                launch = { jsonExportLauncher.launch("reminders_backup.json") },
+                onUnavailable = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.error_file_picker_unavailable),
+                        )
+                    }
+                },
+            )
+        },
+        onImportJson = {
+            launchSafely(
+                launch = { jsonImportLauncher.launch(arrayOf("application/json")) },
+                onUnavailable = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.error_file_picker_unavailable),
+                        )
+                    }
+                },
+            )
+        },
         onNavigateToQuotes = onNavigateToQuotes,
         onNavigateToAbout = onNavigateToAbout,
         onRateApp = {
@@ -340,7 +375,14 @@ internal fun SettingsScreenContent(
                             verticalArrangement = Arrangement.spacedBy(AppSpacing.lg),
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 56.dp)
+                                    .toggleable(
+                                        value = prefs.dynamicColor,
+                                        role = Role.Switch,
+                                        onValueChange = onUpdateDynamicColor,
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(
@@ -365,7 +407,7 @@ internal fun SettingsScreenContent(
                                 Spacer(modifier = Modifier.width(AppSpacing.md))
                                 Switch(
                                     checked = prefs.dynamicColor,
-                                    onCheckedChange = onUpdateDynamicColor,
+                                    onCheckedChange = null,
                                 )
                             }
 

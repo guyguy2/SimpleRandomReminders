@@ -39,6 +39,10 @@ data class ParsedQuotePoolImport(
  * (RFC 4180, single-pool or multi-pool via pool/category column), or plain TXT.
  */
 object QuoteImportExport {
+    const val MAX_IMPORT_CHARS = 5 * 1024 * 1024
+    const val MAX_IMPORT_POOLS = 200
+    const val MAX_IMPORT_QUOTES = 10_000
+
     private const val MAX_AUTHOR_LENGTH = 60
     private val BULLET_PREFIX_REGEX = Regex("""^(?:[-*\u2022]|\d+[.)])\s+""")
     private val AUTHOR_SEPARATOR_REGEX = Regex("""\s+(?:\u2014|--|-|~)\s+""")
@@ -56,6 +60,9 @@ object QuoteImportExport {
      * and optional trailing author separated by ` - `, ` -- `, ` — `, or ` ~ `.
      */
     fun parseBulkText(rawText: String, category: String): List<Quote> {
+        if (rawText.length > MAX_IMPORT_CHARS) {
+            throw IllegalArgumentException("Import exceeds maximum size of $MAX_IMPORT_CHARS characters")
+        }
         val seen = mutableSetOf<String>()
         val result = mutableListOf<Quote>()
 
@@ -70,6 +77,9 @@ object QuoteImportExport {
             val normalizedAuthor = authorPart.trim()
             val dedupeKey = "${normalizedText.lowercase()}|${normalizedAuthor.lowercase()}"
             if (seen.add(dedupeKey)) {
+                if (result.size >= MAX_IMPORT_QUOTES) {
+                    throw IllegalArgumentException("Import exceeds maximum of $MAX_IMPORT_QUOTES quotes")
+                }
                 result += Quote(
                     text = normalizedText,
                     author = normalizedAuthor,
@@ -144,21 +154,27 @@ object QuoteImportExport {
         fileExtension: String = "",
         category: String = "",
     ): List<ParsedQuotePoolImport> {
+        if (rawContent.length > MAX_IMPORT_CHARS) {
+            throw IllegalArgumentException("Import exceeds maximum size of $MAX_IMPORT_CHARS characters")
+        }
         val withoutBom = rawContent.removePrefix("\uFEFF")
         val trimmed = withoutBom.trim()
         if (trimmed.isEmpty()) {
             throw IllegalArgumentException("File is empty")
         }
 
-        if (trimmed.startsWith("{")) {
-            return listOf(parseJsonPool(trimmed, fallbackName, category))
+        val pools = when {
+            trimmed.startsWith("{") -> listOf(parseJsonPool(trimmed, fallbackName, category))
+            looksLikeCsv(trimmed, fileExtension) -> parseCsvPools(withoutBom, fallbackName, category)
+            else -> listOf(parseTextPool(trimmed, fallbackName, category))
         }
-
-        if (looksLikeCsv(trimmed, fileExtension)) {
-            return parseCsvPools(withoutBom, fallbackName, category)
+        if (pools.size > MAX_IMPORT_POOLS) {
+            throw IllegalArgumentException("Import exceeds maximum of $MAX_IMPORT_POOLS pools")
         }
-
-        return listOf(parseTextPool(trimmed, fallbackName, category))
+        if (pools.sumOf { it.quotes.size } > MAX_IMPORT_QUOTES) {
+            throw IllegalArgumentException("Import exceeds maximum of $MAX_IMPORT_QUOTES quotes")
+        }
+        return pools
     }
 
     /**
@@ -274,6 +290,7 @@ object QuoteImportExport {
         val seenByPool = mutableMapOf<String, MutableSet<String>>()
         val poolsWithExplicitName = mutableSetOf<String>()
 
+        var totalQuotes = 0
         dataRows.forEach { row ->
             val text = row.getOrNull(textCol)?.trim().orEmpty()
             if (text.isEmpty()) return@forEach
@@ -286,7 +303,17 @@ object QuoteImportExport {
             val key = "${text.lowercase()}|${author.lowercase()}"
             val seen = seenByPool.getOrPut(poolName) { mutableSetOf() }
             if (seen.add(key)) {
-                grouped.getOrPut(poolName) { mutableListOf() } += Quote(
+                val poolList = grouped[poolName] ?: run {
+                    if (grouped.size >= MAX_IMPORT_POOLS) {
+                        throw IllegalArgumentException("Import exceeds maximum of $MAX_IMPORT_POOLS pools")
+                    }
+                    mutableListOf<Quote>().also { grouped[poolName] = it }
+                }
+                totalQuotes++
+                if (totalQuotes > MAX_IMPORT_QUOTES) {
+                    throw IllegalArgumentException("Import exceeds maximum of $MAX_IMPORT_QUOTES quotes")
+                }
+                poolList += Quote(
                     text = text,
                     author = author,
                     category = category,
@@ -315,6 +342,9 @@ object QuoteImportExport {
         category: String,
     ): ParsedQuotePoolImport {
         val parsed = json.decodeFromString(ExportedQuotePoolJson.serializer(), trimmed)
+        if (parsed.quotes.size > MAX_IMPORT_QUOTES) {
+            throw IllegalArgumentException("Import exceeds maximum of $MAX_IMPORT_QUOTES quotes")
+        }
         val quotes = parsed.quotes
             .mapNotNull { entry ->
                 val text = entry.text.trim()

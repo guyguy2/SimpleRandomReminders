@@ -3,6 +3,7 @@ package com.happypuppy.simplerandomreminders.domain.quotes
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePool
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -169,5 +170,76 @@ class QuoteImportExportTest {
 
         assertEquals(false, noPoolCol.hasExplicitPoolColumn)
         assertEquals(false, blankPoolCol.hasExplicitPoolColumn)
+    }
+
+    @Test
+    fun `parseImportedPools rejects content exceeding MAX_IMPORT_CHARS`() {
+        val oversized = "a".repeat(QuoteImportExport.MAX_IMPORT_CHARS + 1)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            QuoteImportExport.parseImportedPools(oversized, fallbackName = "Huge")
+        }
+    }
+
+    @Test
+    fun `parseBulkText rejects input exceeding MAX_IMPORT_CHARS`() {
+        val oversized = "a".repeat(QuoteImportExport.MAX_IMPORT_CHARS + 1)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            QuoteImportExport.parseBulkText(oversized, category = "custom_test")
+        }
+    }
+
+    @Test
+    fun `parseImportedPools rejects CSV exceeding MAX_IMPORT_POOLS`() {
+        val csv = buildString {
+            append("text,author,pool\n")
+            for (i in 1..(QuoteImportExport.MAX_IMPORT_POOLS + 1)) {
+                append("q$i,,Pool$i\n")
+            }
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            QuoteImportExport.parseImportedPools(csv, fallbackName = "ManyPools", fileExtension = "csv")
+        }
+    }
+
+    @Test
+    fun `parseImportedPools rejects CSV exceeding MAX_IMPORT_QUOTES`() {
+        val csv = buildString {
+            append("text,author\n")
+            for (i in 1..(QuoteImportExport.MAX_IMPORT_QUOTES + 1)) {
+                append("q$i,\n")
+            }
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            QuoteImportExport.parseImportedPools(csv, fallbackName = "ManyQuotes", fileExtension = "csv")
+        }
+    }
+
+    @Test
+    fun `parseImportedPools rejects JSON exceeding MAX_IMPORT_QUOTES`() {
+        val quotesJson = (1..(QuoteImportExport.MAX_IMPORT_QUOTES + 1)).joinToString(",") { idx ->
+            """{"text":"q$idx"}"""
+        }
+        val json = """{"name":"Huge","quotes":[$quotesJson]}"""
+
+        assertThrows(IllegalArgumentException::class.java) {
+            QuoteImportExport.parseImportedPools(json, fallbackName = "HugeJson", fileExtension = "json")
+        }
+    }
+
+    @Test
+    fun `parseImportedPools rejects TXT exceeding MAX_IMPORT_QUOTES`() {
+        val txt = buildString {
+            for (i in 1..(QuoteImportExport.MAX_IMPORT_QUOTES + 1)) {
+                append("q$i\n")
+            }
+        }
+
+        assertThrows(IllegalArgumentException::class.java) {
+            QuoteImportExport.parseImportedPools(txt, fallbackName = "HugeTxt", fileExtension = "txt")
+        }
     }
 }

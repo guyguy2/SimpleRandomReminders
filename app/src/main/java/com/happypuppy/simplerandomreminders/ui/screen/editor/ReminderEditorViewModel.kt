@@ -66,13 +66,19 @@ data class EditorUiState(
         get() = isSelectedPoolMissing && quoteCategory?.let { QuotePoolId.isBuiltInCategory(it) } == true
 }
 
-/** One-shot events the editor screen reacts to (navigation or save failure), delivered via [ReminderEditorViewModel.events]. */
+/** One-shot events the editor screen reacts to (navigation or persistence failure), delivered via [ReminderEditorViewModel.events]. */
 sealed interface EditorEvent {
     /** The reminder was persisted (and scheduled if active); the screen should navigate back. */
     data object Saved : EditorEvent
 
     /** Persisting or scheduling the reminder failed; the screen should inform the user. */
     data object SaveFailed : EditorEvent
+
+    /** The reminder was cancelled and deleted; the screen should navigate back. */
+    data object Deleted : EditorEvent
+
+    /** Cancelling or deleting the reminder failed; the screen should inform the user. */
+    data object DeleteFailed : EditorEvent
 }
 
 @HiltViewModel
@@ -375,6 +381,28 @@ class ReminderEditorViewModel @Inject constructor(
                 throw ce
             } catch (_: Exception) {
                 _events.send(EditorEvent.SaveFailed)
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    fun delete() {
+        val state = _uiState.value
+        val target = existingReminder
+        if (!state.isEditing || target == null || state.isSaving) return
+
+        _uiState.update { it.copy(isSaving = true) }
+
+        viewModelScope.launch {
+            try {
+                reminderScheduler.cancelReminder(target)
+                reminderRepository.deleteReminder(target.id)
+                _events.send(EditorEvent.Deleted)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _events.send(EditorEvent.DeleteFailed)
             } finally {
                 _uiState.update { it.copy(isSaving = false) }
             }

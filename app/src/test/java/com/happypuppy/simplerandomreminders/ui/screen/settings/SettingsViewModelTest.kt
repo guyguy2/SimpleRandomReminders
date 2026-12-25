@@ -5,6 +5,7 @@ import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePool
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
 import com.happypuppy.simplerandomreminders.domain.quotes.QuoteLibraryManager
@@ -13,6 +14,7 @@ import com.happypuppy.simplerandomreminders.fake.FakePreferencesDataSource
 import com.happypuppy.simplerandomreminders.fake.FakeQuoteRepository
 import com.happypuppy.simplerandomreminders.fake.FakeReminderBackupExporter
 import com.happypuppy.simplerandomreminders.fake.FakeReminderRepository
+import com.happypuppy.simplerandomreminders.fake.FakeReminderScheduler
 import com.happypuppy.simplerandomreminders.util.FullBackupPayload
 import com.happypuppy.simplerandomreminders.util.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,6 +36,7 @@ class SettingsViewModelTest {
     private val quotesLoader = FakeBundledQuotesLoader()
     private val prefs = FakePreferencesDataSource()
     private val exporter = FakeReminderBackupExporter()
+    private val scheduler = FakeReminderScheduler()
 
     private val testUri = "content://test/backup"
 
@@ -43,6 +46,7 @@ class SettingsViewModelTest {
         quoteRepository = quoteRepo,
         quoteLibraryManager = QuoteLibraryManager(quoteRepo, repo, prefs, quotesLoader),
         backupExporter = exporter,
+        reminderScheduler = scheduler,
     )
 
     private fun reminder(id: Long, message: String = "msg-$id") = Reminder(
@@ -81,6 +85,7 @@ class SettingsViewModelTest {
             quoteRepository = quoteRepo,
             quoteLibraryManager = QuoteLibraryManager(quoteRepo, repo, custom, quotesLoader),
             backupExporter = exporter,
+            reminderScheduler = scheduler,
         )
 
         // stateIn with WhileSubscribed needs a collector before it leaves the default.
@@ -214,5 +219,106 @@ class SettingsViewModelTest {
 
         assertEquals(listOf("custom_calm"), quoteRepo.currentPools().map { it.id })
         assertEquals(listOf("Breathe in slowly."), quoteRepo.getQuotesByCategoryOnce("custom_calm").map { it.text })
+    }
+
+    @Test
+    fun `importJson schedules active reminders with assigned ids and skips inactive ones`() = runTest {
+        exporter.fullImportResult = FullBackupPayload(
+            reminders = listOf(
+                reminder(id = 0, message = "active-1").copy(isActive = true),
+                reminder(id = 0, message = "inactive-1").copy(isActive = false),
+                reminder(id = 0, message = "active-2").copy(isActive = true),
+            ),
+        )
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.importJson(testUri)
+            assertEquals(SettingsEvent.ImportJsonSuccess(count = 3, poolCount = 0), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(listOf("active-1", "active-2"), scheduler.scheduled.map { it.message })
+        assertEquals(listOf(1L, 3L), scheduler.scheduled.map { it.id })
+        assertTrue(scheduler.scheduled.none { it.id == 0L })
+    }
+
+    @Test
+    fun `importJson runs ensureInitialized before restoring built-in packs on fresh install`() = runTest {
+        val freshPrefs = FakePreferencesDataSource(
+            UserPreferences(
+                quotesSeeded = false,
+                quotesPackVersion = 0,
+                quotesOptInMigrated = false,
+            ),
+        )
+        val bundledLoader = FakeBundledQuotesLoader(
+            quotes = listOf(
+                Quote(text = "Amor fati.", author = "Marcus", category = QuotePoolCategory.STOIC),
+                Quote(text = "Be thankful.", author = "Maya", category = QuotePoolCategory.GRATITUDE),
+                Quote(text = "Keep pushing.", author = "Ada", category = QuotePoolCategory.MOTIVATION),
+            ),
+        )
+        val libraryManager = QuoteLibraryManager(quoteRepo, repo, freshPrefs, bundledLoader)
+        val vm = SettingsViewModel(
+            preferencesDataStore = freshPrefs,
+            reminderRepository = repo,
+            quoteRepository = quoteRepo,
+            quoteLibraryManager = libraryManager,
+            backupExporter = exporter,
+            reminderScheduler = scheduler,
+        )
+
+        exporter.fullImportResult = FullBackupPayload(
+            reminders = listOf(
+                reminder(id = 0, message = "All Quotes").copy(quoteCategory = QuotePoolCategory.ALL),
+            ),
+            installedBuiltInPackIds = listOf(QuotePoolCategory.STOIC),
+        )
+
+        vm.events.test {
+            vm.importJson(testUri)
+            assertEquals(SettingsEvent.ImportJsonSuccess(count = 1, poolCount = 1), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertTrue(freshPrefs.preferences.first().quotesOptInMigrated)
+        assertEquals(listOf(QuotePoolCategory.STOIC), quoteRepo.currentPools().map { it.id })
+
+        // Calling ensureInitialized again after import must not treat the imported data as a legacy install.
+        libraryManager.ensureInitialized()
+        assertEquals(listOf(QuotePoolCategory.STOIC), quoteRepo.currentPools().map { it.id })
+    }
+
+    @Test
+    fun `importJson defensively ignores reserved built-in and blank custom pool ids`() = runTest {
+        val validPool = QuotePool(id = "custom_safe", name = "Safe Notes", isBuiltIn = false)
+        exporter.fullImportResult = FullBackupPayload(
+            reminders = emptyList(),
+            customPools = listOf(
+                QuotePool(id = "", name = "Blank", isBuiltIn = false),
+                QuotePool(id = "   ", name = "Whitespace", isBuiltIn = false),
+                QuotePool(id = QuotePoolCategory.ALL, name = "All", isBuiltIn = false),
+                QuotePool(id = "ALL", name = "All Upper", isBuiltIn = false),
+                QuotePool(id = QuotePoolCategory.STOIC, name = "Stoic", isBuiltIn = false),
+                QuotePool(id = QuotePoolCategory.MOTIVATION, name = "Motivation", isBuiltIn = false),
+                validPool,
+            ),
+            customQuotes = listOf(
+                Quote(text = "Bad quote", author = "Spoof", category = QuotePoolCategory.STOIC),
+                Quote(text = "Good quote", author = "Me", category = validPool.id),
+            ),
+        )
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.importJson(testUri)
+            assertEquals(SettingsEvent.ImportJsonSuccess(count = 0, poolCount = 1), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertEquals(listOf("custom_safe"), quoteRepo.currentPools().map { it.id })
+        assertEquals(listOf("Good quote"), quoteRepo.getQuotesByCategoryOnce("custom_safe").map { it.text })
+        assertTrue(quoteRepo.getQuotesByCategoryOnce(QuotePoolCategory.STOIC).isEmpty())
     }
 }

@@ -1,5 +1,6 @@
 package com.happypuppy.simplerandomreminders.domain.quotes
 
+import android.database.sqlite.SQLiteConstraintException
 import com.happypuppy.simplerandomreminders.data.preferences.UserPreferences
 import com.happypuppy.simplerandomreminders.data.quotes.BundledQuotesLoader
 import com.happypuppy.simplerandomreminders.domain.model.Quote
@@ -142,5 +143,19 @@ class QuoteMessageResolverTest {
 
         val nextAfterReset = r.resolveNotificationMessage(reminder, seededRandom)
         assertFalse("Should not immediately repeat last quote of prior cycle", nextAfterReset == firstCycle.last())
+    }
+
+    @Test
+    fun `resolveNotificationMessage returns formatted quote when saveShuffleState throws SQLiteConstraintException`() = runTest {
+        val manager = QuoteLibraryManager(quoteRepo, reminderRepo, prefs, FakeBundledQuotesLoader(packs = bundledPacks))
+        manager.installBuiltInPack(QuotePoolCategory.MOTIVATION)
+        quoteRepo.saveShuffleStateError = SQLiteConstraintException("FOREIGN KEY constraint failed")
+        val r = QuoteMessageResolver(quoteRepo, manager)
+
+        val resolved = r.resolveNotificationMessage(
+            Reminder(id = 99, message = "Go", quoteCategory = QuotePoolCategory.MOTIVATION),
+        )
+
+        assertEquals("\u201CStart where you are.\u201D \u2014 Arthur Ashe", resolved)
     }
 }

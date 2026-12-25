@@ -2,6 +2,7 @@
     <string name="app_name">Simple Random Reminders</string>
     <string name="notification_channel_name">Reminders</string>
     <string name="notification_channel_description">Random reminder notifications</string>
+    <string name="notification_channel_custom_name">Custom Sound Reminders</string>
 
     <!-- Common actions & navigation -->
     <string name="cd_navigate_back">Back</string>
@@ -100,6 +101,12 @@
     <string name="emoji_label_habits">Bullseye target</string>
     <string name="emoji_label_reading">Books</string>
     <string name="emoji_label_self_care">Heart</string>
+    <string name="emoji_label_speech_balloon">Speech balloon</string>
+    <string name="emoji_label_glowing_star">Glowing star</string>
+    <string name="emoji_label_brain">Brain</string>
+    <string name="emoji_label_fire">Fire</string>
+    <string name="emoji_label_open_book">Open book</string>
+    <string name="emoji_label_sunrise">Sunrise</string>
     <string name="editor_title_label">Reminder title</string>
     <string name="editor_title_placeholder">e.g., Quote of the Day</string>
     <string name="editor_message_label">Reminder message</string>
@@ -132,6 +139,12 @@
     <string name="editor_error_empty_message">Reminder message cannot be empty</string>
     <string name="editor_error_invalid_time_window">End time must be after start time</string>
     <string name="editor_error_save_failed">Could not save reminder. Please try again.</string>
+    <string name="editor_error_delete_failed">Could not delete reminder. Please try again.</string>
+    <string name="editor_error_sound_picker_unavailable">No sound picker available on this device.</string>
+    <string name="cd_delete_reminder">Delete reminder</string>
+    <string name="editor_delete_dialog_title">Delete reminder?</string>
+    <string name="editor_delete_dialog_message">This reminder and its scheduled notifications will be permanently removed.</string>
+    <string name="error_file_picker_unavailable">No file manager available on this device.</string>
 
     <!-- Quotes screen -->
     <string name="quotes_title">Quote Pools</string>

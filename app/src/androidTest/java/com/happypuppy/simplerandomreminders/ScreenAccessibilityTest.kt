@@ -2,9 +2,15 @@ package com.happypuppy.simplerandomreminders
 
 import android.Manifest
 import android.os.Build
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +20,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.happypuppy.simplerandomreminders.domain.model.ReminderPresets
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -138,7 +146,82 @@ class ScreenAccessibilityTest {
         composeRule.onNodeWithContentDescription(settingsLabel).performClick()
         val themeHeading = composeRule.activity.getString(R.string.settings_theme_title)
         composeRule.onNodeWithText(themeHeading).assertExists()
+        val dynamicColorTitle = composeRule.activity.getString(R.string.settings_dynamic_color_title)
+        val dynamicColorRow = composeRule.onNode(hasText(dynamicColorTitle) and isToggleable())
+        dynamicColorRow.assertExists()
+        dynamicColorRow.performScrollTo().performClick()
+        composeRule.waitForIdle()
+        dynamicColorRow.performClick()
         checkAllWindows()
+    }
+
+    @Test
+    fun createEditPoolDialog_emojiChipsHaveLocalizedLabels_passesAccessibilityChecks() {
+        val quotesLabel = composeRule.activity.getString(R.string.cd_quotes)
+        composeRule.onNodeWithContentDescription(quotesLabel).performClick()
+        val newPoolLabel = composeRule.activity.getString(R.string.cd_quotes_new_pool)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription(newPoolLabel).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription(newPoolLabel).performClick()
+        val dialogTitle = composeRule.activity.getString(R.string.quotes_dialog_create_pool_title)
+        composeRule.onNodeWithText(dialogTitle).assertExists()
+        val sparklesLabel = composeRule.activity.getString(R.string.emoji_label_inspiration)
+        val speechBalloonLabel = composeRule.activity.getString(R.string.emoji_label_speech_balloon)
+        composeRule.onNodeWithContentDescription(sparklesLabel)
+            .assertExists()
+            .assertHasClickAction()
+        composeRule.onNodeWithContentDescription(speechBalloonLabel)
+            .assertExists()
+            .assertHasClickAction()
+            .performClick()
+        checkAllWindows()
+    }
+
+    @Test
+    fun homeReminderCard_exposesDeleteCustomAction_andEditorShowsDeleteButton() {
+        val preset = ReminderPresets.findById("posture_stretch")!!
+        val presetsLabel = composeRule.activity.getString(R.string.cd_presets)
+        composeRule.onNodeWithContentDescription(presetsLabel).performClick()
+        val habitsCategoryLabel = composeRule.activity.getString(R.string.presets_category_habits)
+        composeRule.onNodeWithText(habitsCategoryLabel).performClick()
+        val addPresetCd = composeRule.activity.getString(R.string.cd_add_preset, preset.title)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription(addPresetCd).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription(addPresetCd).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(preset.message).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val deleteActionLabel = composeRule.activity.getString(R.string.action_delete)
+        val reminderNode = composeRule.onAllNodesWithText(preset.message).onFirst().fetchSemanticsNode()
+        val customActions = reminderNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        assertTrue(
+            "Expected custom accessibility action '$deleteActionLabel' on reminder card",
+            customActions.any { it.label == deleteActionLabel },
+        )
+
+        composeRule.onAllNodesWithText(preset.message).onFirst().performClick()
+        val editTitle = composeRule.activity.getString(R.string.editor_title_edit)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(editTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+        val deleteReminderCd = composeRule.activity.getString(R.string.cd_delete_reminder)
+        composeRule.onNodeWithContentDescription(deleteReminderCd).assertExists()
+        checkAllWindows()
+
+        composeRule.onNodeWithContentDescription(deleteReminderCd).performClick()
+        val deleteDialogTitle = composeRule.activity.getString(R.string.editor_delete_dialog_title)
+        composeRule.onNodeWithText(deleteDialogTitle).assertExists()
+        checkAllWindows()
+        composeRule.onNodeWithText(deleteActionLabel).performClick()
+
+        val homeTitle = composeRule.activity.getString(R.string.home_title)
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(homeTitle).fetchSemanticsNodes().isNotEmpty()
+        }
     }
 
     @Test

@@ -21,6 +21,10 @@ class ReminderSchedulerImplTest {
         val activeAlarms = mutableMapOf<Int, Pair<String, Long>>()
         var scheduleCalls = 0
         var cancelCalls = 0
+        var scheduleError: Throwable? = null
+
+        fun reminderAlarms(): Map<Int, Pair<String, Long>> =
+            activeAlarms.filterValues { it.first == ReminderAlarmReceiver.ACTION_SHOW_REMINDER }
 
         override fun canScheduleExactAlarms(): Boolean = exactAlarmsAllowed
 
@@ -34,6 +38,7 @@ class ReminderSchedulerImplTest {
             reminderId: Long?,
         ) {
             scheduleCalls++
+            scheduleError?.let { throw it }
             activeAlarms[requestCode] = action to timeMillis
         }
 
@@ -72,15 +77,21 @@ class ReminderSchedulerImplTest {
     @Test
     fun `scheduleReminder cancels stale slots before scheduling new future times`() = runTest {
         val reminder = activeReminder(id = 4L)
-        // First schedule puts alarms at indices 0, 1, 2 (all in the future).
+        // First schedule puts alarms at indices 0, 1, 2 (all in the future) and arms daily reschedule.
         scheduler(generatedTimes = listOf(780, 900, 1020)).scheduleReminder(reminder)
-        assertEquals(3, backend.activeAlarms.size)
+        assertEquals(3, backend.reminderAlarms().size)
+        assertTrue(
+            backend.hasPendingAlarm(
+                ReminderSchedulerImpl.DAILY_RESCHEDULE_REQUEST_CODE,
+                ReminderAlarmReceiver.ACTION_DAILY_RESCHEDULE,
+            ),
+        )
 
         // Second schedule generates index 0 in the past (600) and indices 1, 2 in the future.
         // Without cancel-first, index 0 would stay armed leaving 3 stale/mixed alarms.
         scheduler(generatedTimes = listOf(600, 960, 1140)).scheduleReminder(reminder)
 
-        assertEquals(2, backend.activeAlarms.size)
+        assertEquals(2, backend.reminderAlarms().size)
         val idx0 = ReminderSchedulerImpl.generateRequestCode(4L, fixedDate.dayOfYear, 0)
         assertFalse(backend.activeAlarms.containsKey(idx0))
     }
@@ -90,11 +101,42 @@ class ReminderSchedulerImplTest {
         val reminder = activeReminder(id = 5L)
         val sut = scheduler(generatedTimes = listOf(780, 900))
         sut.scheduleReminder(reminder)
-        assertEquals(2, backend.activeAlarms.size)
+        assertEquals(2, backend.reminderAlarms().size)
 
         sut.scheduleReminder(reminder.copy(isActive = false))
 
+        assertTrue(backend.reminderAlarms().isEmpty())
+    }
+
+    @Test
+    fun `scheduleReminder arms daily reschedule alarm when unarmed even on an inactive day`() = runTest {
+        // fixedDate is Saturday; a Monday-only active reminder must still arm the midnight reschedule.
+        val weekdayOnlyReminder = activeReminder(id = 6L).copy(activeDays = setOf(DayOfWeek.MONDAY))
+        val sut = scheduler(generatedTimes = listOf(840, 1080))
+
+        sut.scheduleReminder(weekdayOnlyReminder)
+
+        assertTrue(
+            backend.hasPendingAlarm(
+                ReminderSchedulerImpl.DAILY_RESCHEDULE_REQUEST_CODE,
+                ReminderAlarmReceiver.ACTION_DAILY_RESCHEDULE,
+            ),
+        )
+        assertTrue(backend.reminderAlarms().isEmpty())
+    }
+
+    @Test
+    fun `scheduleReminder and rescheduleAllReminders swallow SecurityException from alarm backend`() = runTest {
+        val reminder = activeReminder(id = 7L)
+        repo.seed(listOf(reminder))
+        backend.scheduleError = SecurityException("Exact alarm permission revoked")
+        val sut = scheduler(generatedTimes = listOf(840, 1080))
+
+        sut.scheduleReminder(reminder)
+        sut.rescheduleAllReminders()
+
         assertTrue(backend.activeAlarms.isEmpty())
+        assertTrue(backend.scheduleCalls > 0)
     }
 
     @Test

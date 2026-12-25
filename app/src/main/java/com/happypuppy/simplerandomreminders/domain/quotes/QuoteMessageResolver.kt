@@ -1,5 +1,6 @@
 package com.happypuppy.simplerandomreminders.domain.quotes
 
+import android.database.sqlite.SQLiteConstraintException
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.QuoteShuffleState
@@ -84,14 +85,18 @@ class QuoteMessageResolver @Inject constructor(
         } else {
             LinkedHashSet(validShown).apply { add(next.id) }
         }
-        quoteRepository.saveShuffleState(
-            QuoteShuffleState(
-                reminderId = reminderId,
-                poolCategory = poolCategory,
-                shownQuoteIds = updatedShown,
-                updatedAt = System.currentTimeMillis(),
-            ),
-        )
+        try {
+            quoteRepository.saveShuffleState(
+                QuoteShuffleState(
+                    reminderId = reminderId,
+                    poolCategory = poolCategory,
+                    shownQuoteIds = updatedShown,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        } catch (_: SQLiteConstraintException) {
+            // Reminder deleted concurrently.
+        }
         return next
     }
 

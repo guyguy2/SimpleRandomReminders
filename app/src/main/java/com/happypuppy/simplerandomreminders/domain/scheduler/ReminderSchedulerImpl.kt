@@ -62,11 +62,15 @@ internal class AndroidAlarmBackend(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            timeMillis,
-            pendingIntent,
-        )
+        try {
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                timeMillis,
+                pendingIntent,
+            )
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Exact alarm denied", e)
+        }
     }
 
     override fun cancelAlarm(requestCode: Int, action: String, reminderId: Long?) {
@@ -125,6 +129,15 @@ class ReminderSchedulerImpl internal constructor(
         if (!reminder.isActive) return
         if (!alarmBackend.canScheduleExactAlarms()) return
 
+        if (
+            !alarmBackend.hasPendingAlarm(
+                requestCode = DAILY_RESCHEDULE_REQUEST_CODE,
+                action = ReminderAlarmReceiver.ACTION_DAILY_RESCHEDULE,
+            )
+        ) {
+            scheduleDailyReschedule()
+        }
+
         val today = todayProvider()
         if (!reminder.activeDays.contains(today.dayOfWeek)) return
 
@@ -148,12 +161,16 @@ class ReminderSchedulerImpl internal constructor(
                     .toEpochMilli()
 
                 val requestCode = generateRequestCode(reminder.id, today.dayOfYear, index)
-                alarmBackend.scheduleExactAlarm(
-                    requestCode = requestCode,
-                    timeMillis = millis,
-                    action = ReminderAlarmReceiver.ACTION_SHOW_REMINDER,
-                    reminderId = reminder.id,
-                )
+                try {
+                    alarmBackend.scheduleExactAlarm(
+                        requestCode = requestCode,
+                        timeMillis = millis,
+                        action = ReminderAlarmReceiver.ACTION_SHOW_REMINDER,
+                        reminderId = reminder.id,
+                    )
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Exact alarm denied", e)
+                }
             }
         }
     }
@@ -197,14 +214,19 @@ class ReminderSchedulerImpl internal constructor(
             .toInstant()
             .toEpochMilli()
 
-        alarmBackend.scheduleExactAlarm(
-            requestCode = DAILY_RESCHEDULE_REQUEST_CODE,
-            timeMillis = rescheduleTime,
-            action = ReminderAlarmReceiver.ACTION_DAILY_RESCHEDULE,
-        )
+        try {
+            alarmBackend.scheduleExactAlarm(
+                requestCode = DAILY_RESCHEDULE_REQUEST_CODE,
+                timeMillis = rescheduleTime,
+                action = ReminderAlarmReceiver.ACTION_DAILY_RESCHEDULE,
+            )
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Exact alarm denied", e)
+        }
     }
 
     companion object {
+        private const val TAG = "ReminderScheduler"
         const val MAX_DAILY_ALARMS = 9
         internal const val DAILY_RESCHEDULE_REQUEST_CODE = Int.MAX_VALUE - 1
 

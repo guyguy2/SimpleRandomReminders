@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Card
@@ -36,6 +37,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -47,7 +49,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -68,6 +75,7 @@ import com.happypuppy.simplerandomreminders.R
 import com.happypuppy.simplerandomreminders.domain.model.DarkModePreference
 import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
+import com.happypuppy.simplerandomreminders.ui.components.ConfirmationDialog
 import com.happypuppy.simplerandomreminders.ui.components.YappTopBar
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.ActionItemEditor
 import com.happypuppy.simplerandomreminders.ui.screen.editor.components.ColorPickerRow
@@ -79,6 +87,8 @@ import com.happypuppy.simplerandomreminders.ui.screen.editor.components.TimeWind
 import com.happypuppy.simplerandomreminders.ui.theme.AppSpacing
 import com.happypuppy.simplerandomreminders.ui.theme.LocalIsDarkTheme
 import com.happypuppy.simplerandomreminders.ui.theme.SimpleRandomRemindersTheme
+import com.happypuppy.simplerandomreminders.util.launchSafely
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 
 @Composable
@@ -95,8 +105,10 @@ fun ReminderEditorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     val haptic = LocalHapticFeedback.current
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(reminderId, presetId, initialQuoteCategory, initialEmoji) {
         viewModel.loadReminder(
@@ -130,6 +142,16 @@ fun ReminderEditorScreen(
                         resources.getString(R.string.editor_error_save_failed),
                     )
                 }
+                EditorEvent.Deleted -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onNavigateBack()
+                }
+                EditorEvent.DeleteFailed -> {
+                    haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                    snackbarHostState.showSnackbar(
+                        resources.getString(R.string.editor_error_delete_failed),
+                    )
+                }
             }
         }
     }
@@ -146,6 +168,30 @@ fun ReminderEditorScreen(
                 )
             }
             viewModel.onSoundUriChanged(uri?.toString())
+        }
+    }
+
+    val currentSoundUri by rememberUpdatedState(uiState.notificationSoundUri)
+    val onRequestSoundPicker: () -> Unit = remember(soundPickerLauncher, snackbarHostState, resources, scope) {
+        {
+            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                currentSoundUri?.let { uri ->
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uri.toUri())
+                }
+            }
+            launchSafely(
+                launch = { soundPickerLauncher.launch(intent) },
+                onUnavailable = {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            resources.getString(R.string.editor_error_sound_picker_unavailable),
+                        )
+                    }
+                },
+            )
         }
     }
 
@@ -167,23 +213,26 @@ fun ReminderEditorScreen(
         onEndTimeChanged = viewModel::onEndTimeChanged,
         onDayToggled = viewModel::onDayToggled,
         onDaysSelected = viewModel::onDaysSelected,
-        onRequestSoundPicker = {
-            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
-                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
-                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
-                uiState.notificationSoundUri?.let { uri ->
-                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, uri.toUri())
-                }
-            }
-            soundPickerLauncher.launch(intent)
-        },
+        onRequestSoundPicker = onRequestSoundPicker,
         onPreviewNotification = viewModel::previewNotification,
         onActionItemQuestionChanged = viewModel::onActionItemQuestionChanged,
         onRemoveActionItem = viewModel::onRemoveActionItem,
         onAddActionItem = viewModel::onAddActionItem,
+        onDeleteRequest = { showDeleteDialog = true },
         modifier = modifier,
     )
+
+    if (showDeleteDialog) {
+        ConfirmationDialog(
+            title = stringResource(R.string.editor_delete_dialog_title),
+            message = stringResource(R.string.editor_delete_dialog_message),
+            onConfirm = {
+                showDeleteDialog = false
+                viewModel.delete()
+            },
+            onDismiss = { showDeleteDialog = false },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -210,6 +259,7 @@ internal fun ReminderEditorContent(
     onRemoveActionItem: (Int) -> Unit,
     onAddActionItem: () -> Unit,
     modifier: Modifier = Modifier,
+    onDeleteRequest: () -> Unit = {},
 ) {
     val isDark = LocalIsDarkTheme.current
     val cardBorder = if (isDark) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null
@@ -221,6 +271,16 @@ internal fun ReminderEditorContent(
                     if (uiState.isEditing) R.string.editor_title_edit else R.string.editor_title_new,
                 ),
                 onNavigateBack = onNavigateBack,
+                actions = {
+                    if (uiState.isEditing) {
+                        IconButton(onClick = onDeleteRequest) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.cd_delete_reminder),
+                            )
+                        }
+                    }
+                },
             )
         },
         floatingActionButton = {

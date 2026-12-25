@@ -73,6 +73,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewFontScale
@@ -528,6 +531,7 @@ private fun SwipeToDeleteReminderCard(
     val dismissState = rememberSwipeToDismissBoxState()
     val haptic = LocalHapticFeedback.current
     val reducedMotion = LocalReducedMotion.current
+    val deleteActionLabel = stringResource(R.string.action_delete)
     var hasFiredDelete by remember(reminder.id) { mutableStateOf(false) }
     var hasFiredThresholdHaptic by remember(reminder.id) { mutableStateOf(false) }
 
@@ -580,6 +584,14 @@ private fun SwipeToDeleteReminderCard(
             reminder = reminder,
             onToggle = onToggle,
             onClick = onClick,
+            modifier = Modifier.semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(deleteActionLabel) {
+                        onDelete()
+                        true
+                    },
+                )
+            },
         )
     }
 }

@@ -328,6 +328,36 @@ class QuotesViewModel @Inject constructor(
         }
     }
 
+    fun notifyExportFailed() {
+        viewModelScope.launch {
+            _events.send(QuotesEvent.ExportFailed)
+        }
+    }
+
+    fun exportPoolByIdToUri(poolId: String, uri: Uri, format: QuoteExportFormat) =
+        exportPoolByIdToUriString(poolId, uri.toString(), format)
+
+    fun exportPoolByIdToUriString(poolId: String, uriString: String, format: QuoteExportFormat) {
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val pool = quoteRepository.getPoolById(poolId)
+                        ?: throw IllegalArgumentException("Pool not found")
+                    val content = when (format) {
+                        QuoteExportFormat.JSON -> quoteLibraryManager.exportPoolAsJson(pool)
+                        QuoteExportFormat.CSV -> quoteLibraryManager.exportPoolAsCsv(pool)
+                        QuoteExportFormat.TEXT -> quoteLibraryManager.exportPoolAsText(pool)
+                    }
+                    backupExporter.writeText(uriString, content)
+                }
+            }.onSuccess {
+                _events.send(QuotesEvent.PoolExported)
+            }.onFailure {
+                _events.send(QuotesEvent.ExportFailed)
+            }
+        }
+    }
+
     fun exportPoolToUri(pool: QuotePool, uri: Uri, format: QuoteExportFormat) =
         exportPoolToUriString(pool, uri.toString(), format)
 

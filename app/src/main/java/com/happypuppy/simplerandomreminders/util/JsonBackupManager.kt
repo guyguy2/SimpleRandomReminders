@@ -5,10 +5,15 @@ import android.net.Uri
 import com.happypuppy.simplerandomreminders.domain.model.ActionItem
 import com.happypuppy.simplerandomreminders.domain.model.Quote
 import com.happypuppy.simplerandomreminders.domain.model.QuotePool
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolCategory
+import com.happypuppy.simplerandomreminders.domain.model.QuotePoolId
 import com.happypuppy.simplerandomreminders.domain.model.Reminder
 import com.happypuppy.simplerandomreminders.domain.model.ReminderColor
+import com.happypuppy.simplerandomreminders.domain.scheduler.ReminderSchedulerImpl
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.time.DayOfWeek
 
 @Serializable
@@ -68,6 +73,15 @@ data class FullBackupPayload(
 
 object JsonBackupManager {
 
+    const val MAX_IMPORT_BYTES = 5 * 1024 * 1024
+    const val MAX_BACKUP_REMINDERS = 500
+    const val MAX_BACKUP_CUSTOM_POOLS = 200
+    const val MAX_BACKUP_CUSTOM_QUOTES = 10_000
+
+    private const val DEFAULT_WINDOW_START_MINUTES = 540
+    private const val DEFAULT_WINDOW_END_MINUTES = 1260
+    private val ALLOWED_SOUND_SCHEMES = setOf("content", "android.resource")
+
     private val json = Json {
         prettyPrint = true
         ignoreUnknownKeys = true
@@ -115,41 +129,81 @@ object JsonBackupManager {
     }
 
     fun decodeFullBackup(jsonString: String): FullBackupPayload {
+        if (jsonString.length > MAX_IMPORT_BYTES) {
+            throw IllegalArgumentException("Import file exceeds $MAX_IMPORT_BYTES characters")
+        }
         val data = json.decodeFromString(BackupData.serializer(), jsonString)
+        if (data.reminders.size > MAX_BACKUP_REMINDERS) {
+            throw IllegalArgumentException("Backup exceeds maximum of $MAX_BACKUP_REMINDERS reminders")
+        }
+        if (data.customPools.size > MAX_BACKUP_CUSTOM_POOLS) {
+            throw IllegalArgumentException("Backup exceeds maximum of $MAX_BACKUP_CUSTOM_POOLS custom pools")
+        }
+        if (data.customQuotes.size > MAX_BACKUP_CUSTOM_QUOTES) {
+            throw IllegalArgumentException("Backup exceeds maximum of $MAX_BACKUP_CUSTOM_QUOTES custom quotes")
+        }
         val now = System.currentTimeMillis()
-        val reminders = data.reminders.map { backup ->
+        val reminders = data.reminders.mapNotNull { backup ->
+            val message = backup.message.trim()
+            if (message.isEmpty()) return@mapNotNull null
+
+            val validWindow = backup.timeWindowStartMinutes in 0..1438 &&
+                backup.timeWindowEndMinutes in (backup.timeWindowStartMinutes + 1)..1439
+            val startMinutes = if (validWindow) backup.timeWindowStartMinutes else DEFAULT_WINDOW_START_MINUTES
+            val endMinutes = if (validWindow) backup.timeWindowEndMinutes else DEFAULT_WINDOW_END_MINUTES
+
+            val activeDays = backup.activeDays
+                .filter { it in 1..7 }
+                .map { DayOfWeek.of(it) }
+                .toSet()
+                .ifEmpty { DayOfWeek.entries.toSet() }
+
             Reminder(
-                message = backup.message,
+                message = message,
                 color = ReminderColor.fromHex(backup.colorHex),
                 isActive = backup.isActive,
-                frequencyPerDay = backup.frequencyPerDay,
-                timeWindowStartMinutes = backup.timeWindowStartMinutes,
-                timeWindowEndMinutes = backup.timeWindowEndMinutes,
-                activeDays = backup.activeDays.map { DayOfWeek.of(it) }.toSet(),
-                notificationSoundUri = backup.notificationSoundUri,
-                actionItems = backup.actionItems.map { ActionItem(question = it.question) },
+                frequencyPerDay = backup.frequencyPerDay.coerceIn(1, ReminderSchedulerImpl.MAX_DAILY_ALARMS),
+                timeWindowStartMinutes = startMinutes,
+                timeWindowEndMinutes = endMinutes,
+                activeDays = activeDays,
+                notificationSoundUri = sanitizeNotificationSoundUri(backup.notificationSoundUri),
+                actionItems = backup.actionItems
+                    .filter { it.question.isNotBlank() }
+                    .map { ActionItem(question = it.question.trim()) },
                 quoteCategory = backup.quoteCategory,
                 iconEmoji = backup.iconEmoji?.trim()?.takeIf { it.isNotEmpty() && isSingleGrapheme(it) },
                 createdAt = now,
                 updatedAt = now,
             )
         }
-        val pools = data.customPools.map { pool ->
+        val seenPoolIds = mutableSetOf<String>()
+        val pools = data.customPools.mapNotNull { pool ->
+            val id = pool.id.trim()
+            val name = pool.name.trim()
+            if (!isValidCustomPoolId(id) || name.isEmpty() || !seenPoolIds.add(id)) {
+                return@mapNotNull null
+            }
             QuotePool(
-                id = pool.id,
-                name = pool.name,
-                description = pool.description,
-                emoji = pool.emoji.ifBlank { "\u2728" },
+                id = id,
+                name = name,
+                description = pool.description.trim(),
+                emoji = pool.emoji.trim().ifBlank { "\u2728" },
                 isBuiltIn = false,
                 createdAt = now,
                 updatedAt = now,
             )
         }
-        val quotes = data.customQuotes.map { quote ->
+        val validPoolIds = pools.map { it.id }.toSet()
+        val quotes = data.customQuotes.mapNotNull { quote ->
+            val text = quote.text.trim()
+            val category = quote.category.trim()
+            if (text.isEmpty() || category !in validPoolIds) {
+                return@mapNotNull null
+            }
             Quote(
-                text = quote.text,
-                author = quote.author,
-                category = quote.category,
+                text = text,
+                author = quote.author.trim(),
+                category = category,
             )
         }
         return FullBackupPayload(
@@ -158,6 +212,27 @@ object JsonBackupManager {
             customQuotes = quotes,
             installedBuiltInPackIds = data.installedBuiltInPackIds.distinct(),
         )
+    }
+
+    internal fun sanitizeNotificationSoundUri(rawUri: String?): String? {
+        val trimmed = rawUri?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        val colonIndex = trimmed.indexOf(':')
+        if (colonIndex <= 0) return null
+        val scheme = trimmed.substring(0, colonIndex).lowercase()
+        if (scheme !in ALLOWED_SOUND_SCHEMES) return null
+        val schemeSpecificPart = trimmed.substring(colonIndex + 1)
+        if (schemeSpecificPart.removePrefix("//").isBlank()) return null
+        return trimmed
+    }
+
+    internal fun isValidCustomPoolId(rawId: String): Boolean {
+        val id = rawId.trim()
+        if (id.isEmpty()) return false
+        val normalized = id.lowercase()
+        if (normalized == QuotePoolCategory.ALL) return false
+        if (QuotePoolId.isBuiltInCategory(id) || QuotePoolId.isBuiltInCategory(normalized)) return false
+        return true
     }
 
     fun exportToJson(
@@ -199,8 +274,31 @@ object JsonBackupManager {
         }
     }
 
-    fun readText(context: Context, inputUri: Uri): String? =
+    fun readText(
+        context: Context,
+        inputUri: Uri,
+        maxBytes: Int = MAX_IMPORT_BYTES,
+    ): String? =
         context.contentResolver.openInputStream(inputUri)?.use { inputStream ->
-            inputStream.bufferedReader(Charsets.UTF_8).readText()
+            readBoundedUtf8(inputStream, maxBytes)
         }
+
+    internal fun readBoundedUtf8(
+        inputStream: InputStream,
+        maxBytes: Int = MAX_IMPORT_BYTES,
+    ): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val read = inputStream.read(buffer)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) {
+                throw IllegalArgumentException("Import file exceeds $maxBytes bytes")
+            }
+            output.write(buffer, 0, read)
+        }
+        return output.toString(Charsets.UTF_8.name())
+    }
 }

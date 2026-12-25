@@ -320,4 +320,45 @@ class QuotesViewModelTest {
         assertEquals(2, repo.currentPools().size)
         assertEquals(0, repo.getQuotesByCategoryOnce(existing.id).size)
     }
+
+    @Test
+    fun `exportPoolByIdToUriString exports cleanly by pool id without collecting uiState`() = runTest {
+        val pool = QuotePool(id = "custom_focus", name = "Focus", emoji = "\uD83C\uDFAF", isBuiltIn = false)
+        repo.seedPools(listOf(pool))
+        repo.seed(listOf(quote(1, text = "Finish what you start", author = "Ada", category = pool.id)))
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.exportPoolByIdToUriString(pool.id, "content://test/focus_by_id.json", QuoteExportFormat.JSON)
+            assertEquals(QuotesEvent.PoolExported, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        val written = exporter.writtenTexts["content://test/focus_by_id.json"]
+        assertTrue(written != null && written.contains("Finish what you start"))
+    }
+
+    @Test
+    fun `exportPoolByIdToUriString emits ExportFailed when pool id does not exist`() = runTest {
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.exportPoolByIdToUriString("missing_pool", "content://test/missing.json", QuoteExportFormat.JSON)
+            assertEquals(QuotesEvent.ExportFailed, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        assertNull(exporter.writtenTexts["content://test/missing.json"])
+    }
+
+    @Test
+    fun `notifyExportFailed emits ExportFailed`() = runTest {
+        val vm = viewModel()
+
+        vm.events.test {
+            vm.notifyExportFailed()
+            assertEquals(QuotesEvent.ExportFailed, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }
