@@ -4,19 +4,26 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Subtle grounded shadow under bell -->
+    <path
+        android:fillColor="#260A4A4D"
+        android:pathData="M54,34.8c-1.66,0 -3,1.34 -3,3v1.17C44.36,40.62 39,46.51 39,53.8v12l-3,3v2h36v-2l-3,-3V53.8c0,-7.29 -5.36,-13.18 -12,-14.83V37.8C57,36.14 55.66,34.8 54,34.8z" />
+    <path
+        android:fillColor="#260A4A4D"
+        android:pathData="M54,75.8c2.21,0 4,-1.79 4,-4h-8C50,74.01 51.79,75.8 54,75.8z" />
 
-    <!-- Bell body -->
+    <!-- Bell body (centered vertically inside 66dp safe zone) -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,28c-1.66,0 -3,1.34 -3,3v1.17C44.36,33.82 39,39.71 39,47v12l-3,3v2h36v-2l-3,-3V47c0,-7.29 -5.36,-13.18 -12,-14.83V31C57,29.34 55.66,28 54,28z" />
+        android:pathData="M54,33c-1.66,0 -3,1.34 -3,3v1.17C44.36,38.82 39,44.71 39,52v12l-3,3v2h36v-2l-3,-3V52c0,-7.29 -5.36,-13.18 -12,-14.83V36C57,34.34 55.66,33 54,33z" />
 
     <!-- Bell clapper -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,69c2.21,0 4,-1.79 4,-4h-8C50,67.21 51.79,69 54,69z" />
+        android:pathData="M54,74c2.21,0 4,-1.79 4,-4h-8C50,72.21 51.79,74 54,74z" />
 
-    <!-- Orange notification dot -->
+    <!-- Coral notification dot -->
     <path
         android:fillColor="#FF6B4A"
-        android:pathData="M66,38m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+        android:pathData="M66,43m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
 </vector>
